@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Objects;
 import java.util.Set;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
@@ -21,10 +22,12 @@ public class SimScripts {
     private static final Set<String> REMOTE_MODULES = Set.of(
             "00-core.js",
             "30-screenreader.js",
-            "40-taborder.js");
+            "40-taborder.js",
+            "50-evaluate.js");
 
     private final String bundle;
     private final String remoteBundle;
+    private volatile String axe; // read on first use, see axeSource()
 
     public SimScripts() {
         try {
@@ -73,6 +76,28 @@ public class SimScripts {
      */
     public String forRemote() {
         return remoteBundle;
+    }
+
+    /**
+     * axe-core for evaluation in remote mode, where the page's own origin is the real site and
+     * cannot serve it. Null when it was not vendored (backend/scripts/vendor-axe.cjs).
+     */
+    public String axeSource() {
+        String cached = axe;
+        if (cached != null) {
+            return cached;
+        }
+        Resource file = new ClassPathResource("eval/axe.min.js");
+        if (!file.exists()) {
+            return null;
+        }
+        try {
+            cached = new String(file.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return null;
+        }
+        axe = cached;
+        return cached;
     }
 
     // '<' becomes \u003c so a URL can never close the script tag

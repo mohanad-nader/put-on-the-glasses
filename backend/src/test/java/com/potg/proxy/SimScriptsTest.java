@@ -48,6 +48,13 @@ class SimScriptsTest {
     }
 
     @Test
+    void bundleContainsTheEvaluationModule() {
+        String out = scripts.forPage("http://x/");
+        assertTrue(out.contains("P.modules.evaluate"));
+        assertTrue(out.contains("/api/eval/axe.js"));
+    }
+
+    @Test
     void coreComesBeforeTheModules() {
         String out = scripts.forPage("http://x/");
         int core = out.indexOf("window.__potg"); // first use of the global is in 00-core.js
@@ -76,6 +83,7 @@ class SimScriptsTest {
         assertTrue(remote.contains("window.__POTG_REMOTE=true"));
         assertTrue(remote.contains("P.modules.screenreader"));
         assertTrue(remote.contains("P.modules.taborder"));
+        assertTrue(remote.contains("P.modules.evaluate"));
         assertFalse(remote.contains("P.net"));
         assertFalse(remote.contains("P.modules.keyboard"));
         assertFalse(remote.contains("P.modules.tremor"));
