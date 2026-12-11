@@ -2,11 +2,14 @@
   if (window.__potg) return;
   const P = (window.__potg = { modules: {}, cfg: {}, pageUrl: window.__POTG_PAGE_URL });
 
-  // messaging
-  P.send = (type, payload) => window.parent.postMessage({ source: 'potg', type, payload }, '*');
+  // messaging. A page opened outside the tester (a popup, a new tab) has no tester to talk to.
+  const framed = window.parent !== window;
+  P.send = (type, payload) => {
+    if (framed) window.parent.postMessage({ source: 'potg', type, payload }, '*');
+  };
 
   window.addEventListener('message', (e) => {
-    if (e.source !== window.parent) return; // only our Angular app may talk to us
+    if (!framed || e.source !== window.parent) return; // only our Angular app may talk to us
     const m = e.data;
     if (!m || m.source !== 'potg') return;
     if (m.type === 'config') {
@@ -29,7 +32,8 @@
   });
 
   // ready
-  const ready = () => P.send('ready', { url: P.pageUrl });
+  // status is the site's own HTTP status: 403 or 503 usually means a bot check
+  const ready = () => P.send('ready', { url: P.pageUrl, status: window.__POTG_STATUS || 200 });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
   else ready();
 })();

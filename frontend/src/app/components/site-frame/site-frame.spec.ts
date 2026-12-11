@@ -33,6 +33,16 @@ describe('SiteFrame', () => {
     expect(iframe().title).toContain('example.com');
   });
 
+  it('lets embedded players play: allow list, fullscreen and a referrer policy', () => {
+    const allow = iframe().getAttribute('allow') ?? '';
+    for (const feature of ['autoplay', 'fullscreen', 'encrypted-media', 'picture-in-picture']) {
+      expect(allow).toContain(feature);
+    }
+    expect(iframe().hasAttribute('allowfullscreen')).toBe(true);
+    expect(iframe().getAttribute('sandbox')).toContain('allow-presentation');
+    expect(iframe().getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
+  });
+
   it('applies no filter by default', () => {
     expect(iframe().style.filter).toBe('none');
     expect(root.querySelector('.mask')).toBeNull();
