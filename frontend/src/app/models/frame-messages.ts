@@ -46,3 +46,8 @@ export interface RemoteState {
   tabs: RemoteTab[];
   activeTabId: string | null;
 }
+
+/** What the page sends as "eval-result" when the check could not run (axe-core missing, a script error). */
+export interface EvalFailure {
+  error: string;
+}

@@ -86,3 +86,30 @@
     min-height: 420px;
   }
 }
+
+.evaluation {
+  margin: 32px 0 48px;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.evaluation h2 {
+  font-size: 1.8rem;
+}
+.evaluation .lead {
+  max-width: 62ch;
+  color: var(--muted);
+}
+.evaluation app-evaluation-report {
+  justify-self: stretch;
+  margin-top: 8px;
+}
+.eval-status {
+  padding: 10px 14px;
+  border-left: 5px solid var(--gold);
+  background: var(--paper);
+  border-radius: 6px;
+}
+.eval-status.error {
+  border-left-color: var(--bad);
+}

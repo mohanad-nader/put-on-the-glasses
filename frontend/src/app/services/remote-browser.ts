@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { API_BASE } from '../config';
-import { FrameConfig, ProxyError, RemoteState, SrItem, TabInfo } from '../models/frame-messages';
+import { RawEvaluation } from '../models/evaluation';
+import { EvalFailure, FrameConfig, ProxyError, RemoteState, SrItem, TabInfo } from '../models/frame-messages';
 import { FrameBridgeService } from './frame-bridge';
 import { SimulationStateService } from './simulation-state';
 
@@ -44,6 +45,8 @@ export class RemoteBrowserService {
     this.bridge.registerRemoteSender((type, payload) => {
       if (type === 'config') {
         this.sendConfig(payload as FrameConfig);
+      } else if (type === 'evaluate') {
+        this.sendJson({ type: 'evaluate' });
       } else if (type === 'sr-focus') {
         const id = Number((payload as { id?: number } | undefined)?.id);
         if (Number.isInteger(id) && id > 0) {
@@ -96,6 +99,7 @@ export class RemoteBrowserService {
     this.bridge.tabInfo.set(null);
     this.bridge.upstreamStatus.set(null);
     this.bridge.keyboardBlocked.set(0);
+    this.bridge.setRemoteLoaded(false);
     this.stopAudio();
     this.disconnect();
     this.sessionId = this.createSessionId();
@@ -365,6 +369,7 @@ export class RemoteBrowserService {
           this.state.currentUrl.set(s.url);
         }
         this.bridge.upstreamStatus.set(s.status ?? null);
+        this.bridge.setRemoteLoaded(!s.loading && !!s.url && s.url !== 'about:blank');
         if (!s.loading) {
           this.remoteError.set(null);
         }
@@ -375,6 +380,9 @@ export class RemoteBrowserService {
         break;
       case 'taborder':
         this.bridge.tabInfo.set((msg.payload as TabInfo | null) ?? null);
+        break;
+      case 'eval-result':
+        this.bridge.receiveEvalResult(msg.payload as RawEvaluation | EvalFailure);
         break;
       case 'error':
         this.remoteError.set(msg.payload as ProxyError);
