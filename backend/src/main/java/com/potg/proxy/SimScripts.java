@@ -39,7 +39,17 @@ public class SimScripts {
 
     /** The script text for one page: a line that defines the page address, then every module. */
     public String forPage(String pageUrl) {
-        return "window.__POTG_PAGE_URL=" + js(pageUrl) + ";\n" + bundle;
+        return forPage(pageUrl, 200, "");
+    }
+
+    /**
+     * Also passes the upstream HTTP status (shown by Angular when it is an error) and the site
+     * cookies that the page's own scripts are allowed to read through document.cookie.
+     */
+    public String forPage(String pageUrl, int status, String cookies) {
+        return "window.__POTG_PAGE_URL=" + js(pageUrl)
+                + ";window.__POTG_STATUS=" + status
+                + ";window.__POTG_COOKIES=" + js(cookies == null ? "" : cookies) + ";\n" + bundle;
     }
 
     // '<' becomes \u003c so a URL can never close the script tag

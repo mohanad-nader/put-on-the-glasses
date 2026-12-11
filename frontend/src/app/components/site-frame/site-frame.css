@@ -92,3 +92,8 @@ iframe {
   font-family: monospace;
   font-size: 0.8rem;
 }
+.banner.info {
+  border-color: #8a6d00;
+  background: #fff8e1;
+  color: #4e3b00;
+}

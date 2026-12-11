@@ -8,6 +8,7 @@ import {
   computed,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -117,6 +118,12 @@ export class SiteFrame {
         this.bridge.attach(el);
       }
     });
+    // Proxy mode: watch every address put into the frame, so a blank or slow page gets a banner.
+    effect(() => {
+      this.src();
+      const proxied = this.state.viewerMode() === 'proxy' && this.simulated();
+      untracked(() => (proxied ? this.bridge.expectLoad() : this.bridge.stopWatching()));
+    });
     afterNextRender(() => {
       if (typeof ResizeObserver === 'undefined') {
         return;
@@ -128,6 +135,16 @@ export class SiteFrame {
       observer.observe(this.measureEl().nativeElement);
       this.destroyRef.onDestroy(() => observer.disconnect());
     });
+  }
+
+  /** The site answered with an error status (403, 503...) that is usually a bot check. */
+  protected readonly blockedStatus = computed(() => {
+    const status = this.bridge.upstreamStatus();
+    return status !== null && (status === 401 || status === 403 || status === 429 || status >= 500) ? status : null;
+  });
+
+  protected onFrameLoad(): void {
+    this.bridge.frameLoaded();
   }
 
   /** Puts keyboard focus inside the site so Tab and arrow keys work right away. */

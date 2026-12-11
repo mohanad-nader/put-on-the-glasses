@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FrameBridgeService } from './frame-bridge';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FrameBridgeService, REPORT_GRACE_MS, SLOW_MS } from './frame-bridge';
 import { SimulationStateService } from './simulation-state';
 
 describe('FrameBridgeService', () => {
@@ -48,5 +48,66 @@ describe('FrameBridgeService', () => {
   it('proxy-error fills proxyError', () => {
     fromFrame('proxy-error', { code: 'BLOCKED_URL', message: 'blocked' });
     expect(bridge.proxyError()?.code).toBe('BLOCKED_URL');
+  });
+
+  describe('watching the proxy frame', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      state.viewerMode.set('proxy');
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('ready moves loading to ready and keeps the site status', () => {
+      bridge.expectLoad();
+      expect(bridge.frameStatus()).toBe('loading');
+      fromFrame('ready', { url: 'https://example.com/', status: 403 });
+      expect(bridge.frameStatus()).toBe('ready');
+      expect(bridge.upstreamStatus()).toBe(403);
+    });
+
+    it('a page that never answers becomes slow', () => {
+      bridge.expectLoad();
+      vi.advanceTimersByTime(SLOW_MS + 1);
+      expect(bridge.frameStatus()).toBe('slow');
+    });
+
+    it('a document that loads without our ready message becomes no-report', () => {
+      bridge.expectLoad();
+      bridge.frameLoaded();
+      vi.advanceTimersByTime(REPORT_GRACE_MS + 1);
+      expect(bridge.frameStatus()).toBe('no-report');
+    });
+
+    it('ready before the load event is not reported as no-report', () => {
+      bridge.expectLoad();
+      fromFrame('ready', { url: 'https://example.com/' });
+      bridge.frameLoaded();
+      vi.advanceTimersByTime(REPORT_GRACE_MS + 1);
+      expect(bridge.frameStatus()).toBe('ready');
+    });
+
+    it('a proxy error is not overwritten by no-report', () => {
+      bridge.expectLoad();
+      fromFrame('proxy-error', { code: 'TIMEOUT', message: 'slow' });
+      bridge.frameLoaded();
+      vi.advanceTimersByTime(REPORT_GRACE_MS + 1);
+      expect(bridge.frameStatus()).toBe('idle');
+      expect(bridge.proxyError()?.code).toBe('TIMEOUT');
+    });
+
+    it('wrapper mode is never watched', () => {
+      state.viewerMode.set('wrapper');
+      bridge.frameLoaded();
+      vi.advanceTimersByTime(REPORT_GRACE_MS + 1);
+      expect(bridge.frameStatus()).toBe('idle');
+    });
+
+    it('navigated updates the current URL without a new page load', () => {
+      fromFrame('navigated', { url: 'https://example.com/questions/2' });
+      expect(state.currentUrl()).toBe('https://example.com/questions/2');
+    });
   });
 });

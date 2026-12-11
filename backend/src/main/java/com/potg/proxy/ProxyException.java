@@ -13,7 +13,10 @@ public class ProxyException extends RuntimeException {
         TOO_LARGE(413, "The page is larger than 5 MB."),
         TIMEOUT(504, "The site took longer than 10 seconds to answer."),
         UPSTREAM_ERROR(502, "The site could not be reached."),
-        TOO_MANY_REDIRECTS(508, "The site redirected too many times.");
+        TOO_MANY_REDIRECTS(508, "The site redirected too many times."),
+        UNSUPPORTED_REQUEST(415, "The proxy cannot forward this kind of request."),
+        UNKNOWN_SITE(404, "The proxy does not know which site this address belongs to. Load the page again from the tester."),
+        INTERNAL(500, "Something went wrong inside the proxy while loading this page.");
 
         public final int status;
         public final String message;

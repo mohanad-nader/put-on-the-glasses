@@ -2,6 +2,8 @@ package com.potg.proxy;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -13,6 +15,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -201,5 +204,172 @@ class ProxyServiceTest {
                 service(5_000_000, 5, 5).post(root + "/submit", "a=1".getBytes(StandardCharsets.UTF_8));
 
         assertArrayEquals("GET".getBytes(StandardCharsets.UTF_8), result.body());
+    }
+
+    // ====== Milestone 3 ======
+
+    private static void redirect(HttpExchange exchange, int status, String location) throws IOException {
+        exchange.getResponseHeaders().add("Location", location);
+        exchange.sendResponseHeaders(status, -1);
+        exchange.close();
+    }
+
+    private static String echo(HttpExchange exchange) throws IOException {
+        return exchange.getRequestMethod() + "|" + new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+    }
+
+    private static byte[] bytes(String text) {
+        return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static String text(ProxyService.ProxyResult result) {
+        return new String(result.body(), StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void redirect307KeepsMethodAndBody() throws IOException {
+        server.createContext("/login", exchange -> redirect(exchange, 307, "/really"));
+        server.createContext("/really", exchange -> reply(exchange, 200, "text/html", bytes(echo(exchange))));
+        server.start();
+
+        assertEquals("POST|u=a", text(service(5_000_000, 5, 5).post(root + "/login", bytes("u=a"))));
+    }
+
+    @Test
+    void redirect303BecomesGet() throws IOException {
+        server.createContext("/login", exchange -> redirect(exchange, 303, "/home"));
+        server.createContext("/home", exchange -> reply(exchange, 200, "text/html", bytes(echo(exchange))));
+        server.start();
+
+        assertEquals("GET|", text(service(5_000_000, 5, 5).post(root + "/login", bytes("u=a"))));
+    }
+
+    @Test
+    void methodRulesMatchBrowsers() {
+        assertEquals("GET", ProxyService.methodAfterRedirect(301, "POST"));
+        assertEquals("GET", ProxyService.methodAfterRedirect(302, "POST"));
+        assertEquals("PUT", ProxyService.methodAfterRedirect(302, "PUT"));
+        assertEquals("GET", ProxyService.methodAfterRedirect(303, "PUT"));
+        assertEquals("HEAD", ProxyService.methodAfterRedirect(303, "HEAD"));
+        assertEquals("POST", ProxyService.methodAfterRedirect(308, "POST"));
+    }
+
+    @Test
+    void sessionKeepsCookiesFromALoginRedirect() throws IOException {
+        server.createContext("/login", exchange -> {
+            exchange.getResponseHeaders().add("Set-Cookie", "sid=abc; Path=/; HttpOnly");
+            redirect(exchange, 302, "/account");
+        });
+        server.createContext("/account", exchange ->
+                reply(exchange, 200, "text/html", bytes(String.valueOf(exchange.getRequestHeaders().getFirst("Cookie")))));
+        server.start();
+
+        SessionStore.Session session = new SessionStore().lookup(null).session();
+        ProxyService.Upstream login = new ProxyService.Upstream("POST", bytes("u=a"),
+                "application/x-www-form-urlencoded", Map.of());
+
+        assertEquals("sid=abc", text(service(5_000_000, 5, 5).page(root + "/login", login, session)));
+    }
+
+    @Test
+    void anotherSessionDoesNotSeeTheCookies() throws IOException {
+        server.createContext("/set", exchange -> {
+            exchange.getResponseHeaders().add("Set-Cookie", "sid=abc; Path=/");
+            reply(exchange, 200, "text/html", bytes("ok"));
+        });
+        server.createContext("/check", exchange ->
+                reply(exchange, 200, "text/html", bytes(String.valueOf(exchange.getRequestHeaders().getFirst("Cookie")))));
+        server.start();
+
+        SessionStore store = new SessionStore();
+        ProxyService service = service(5_000_000, 5, 5);
+        service.page(root + "/set", ProxyService.Upstream.get(), store.lookup(null).session());
+        ProxyService.ProxyResult other = service.page(root + "/check", ProxyService.Upstream.get(), store.lookup(null).session());
+
+        assertEquals("null", text(other));
+    }
+
+    @Test
+    void postCarriesOriginAndRefererOfTheLastPage() throws IOException {
+        server.createContext("/login", exchange -> reply(exchange, 200, "text/html",
+                bytes(exchange.getRequestHeaders().getFirst("Origin") + "|" + exchange.getRequestHeaders().getFirst("Referer"))));
+        server.start();
+
+        SessionStore.Session session = new SessionStore().lookup(null).session();
+        session.lastPageUrl(root + "/signin?next=1");
+        ProxyService.Upstream login = new ProxyService.Upstream("POST", bytes("u=a"),
+                "application/x-www-form-urlencoded", Map.of());
+
+        assertEquals(root + "|" + root + "/signin?next=1", text(service(5_000_000, 5, 5).page(root + "/login", login, session)));
+    }
+
+    @Test
+    void multipartBodyIsForwardedWithItsBoundary() throws IOException {
+        server.createContext("/upload", exchange -> reply(exchange, 200, "text/html",
+                bytes(exchange.getRequestHeaders().getFirst("Content-Type") + "|" + echo(exchange))));
+        server.start();
+
+        String type = "multipart/form-data; boundary=XyZ";
+        byte[] body = bytes("--XyZ\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n--XyZ--\r\n");
+        ProxyService.ProxyResult result = service(5_000_000, 5, 5)
+                .page(root + "/upload", new ProxyService.Upstream("POST", body, type, Map.of()), null);
+
+        assertTrue(text(result).startsWith(type + "|POST|--XyZ"));
+    }
+
+    @Test
+    void jsonAnswerAfterAPostIsReturnedNotRedirected() throws IOException {
+        server.createContext("/api/login", exchange -> reply(exchange, 200, "application/json", bytes("{\"ok\":true}")));
+        server.start();
+
+        ProxyService.ProxyResult result = service(5_000_000, 5, 5).post(root + "/api/login", bytes("u=a"));
+
+        assertFalse(result.html());
+        assertEquals("{\"ok\":true}", text(result));
+    }
+
+    @Test
+    void htmlWithoutAContentTypeIsRecognised() throws IOException {
+        server.createContext("/bare", exchange -> {
+            byte[] body = bytes("\n  <!DOCTYPE html><html><body>hi</body></html>");
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+            exchange.close();
+        });
+        server.start();
+
+        ProxyService.ProxyResult result = service(5_000_000, 5, 5).fetch(root + "/bare");
+
+        assertTrue(result.html());
+        assertEquals(200, result.status());
+    }
+
+    @Test
+    void upstreamErrorStatusIsKept() throws IOException {
+        server.createContext("/blocked", exchange -> reply(exchange, 403, "text/html", bytes("<p>bot check</p>")));
+        server.start();
+
+        assertEquals(403, service(5_000_000, 5, 5).fetch(root + "/blocked").status());
+    }
+
+    @Test
+    void rawReturnsAnyBodyAndForwardsHeaders() throws IOException {
+        server.createContext("/api/items", exchange -> reply(exchange, 201, "application/json",
+                bytes(exchange.getRequestMethod() + "|" + exchange.getRequestHeaders().getFirst("X-Csrf-Token"))));
+        server.start();
+
+        ProxyService.ProxyResult result = service(5_000_000, 5, 5).raw(root + "/api/items",
+                new ProxyService.Upstream("PUT", bytes("{}"), "application/json", Map.of("X-Csrf-Token", "t1")), null);
+
+        assertEquals(201, result.status());
+        assertEquals("PUT|t1", text(result));
+    }
+
+    @Test
+    void looksLikeABrowserNotABot() {
+        assertTrue(ProxyService.USER_AGENT.contains("Chrome/"));
+        assertFalse(ProxyService.USER_AGENT.contains("PutOnTheGlasses"));
     }
 }

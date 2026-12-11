@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Video test page</title>
+</head>
+<body>
+  <h1>Video test page</h1>
+  <p>Load this page in proxy mode. Each video should play. The sources are real, public files.</p>
+
+  <h2>1. HTML5 video (plain file)</h2>
+  <video controls width="480" preload="metadata">
+    <source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm" type="video/webm">
+    <source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" type="video/mp4">
+    Your browser does not play this video.
+  </video>
+
+  <h2>2. Embedded player (needs a Referer and the allow list)</h2>
+  <iframe width="480" height="270" title="Embedded player"
+          src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ"
+          allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+          allowfullscreen></iframe>
+
+  <h2>3. Script-loaded video (fetch from the page)</h2>
+  <button id="load" type="button">Load with fetch</button>
+  <video id="scripted" controls width="480"></video>
+  <p id="status" role="status"></p>
+  <script>
+    document.getElementById('load').addEventListener('click', async () => {
+      const status = document.getElementById('status');
+      try {
+        const res = await fetch('https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm');
+        const blob = await res.blob();
+        document.getElementById('scripted').src = URL.createObjectURL(blob);
+        status.textContent = 'Loaded ' + blob.size + ' bytes';
+      } catch (e) {
+        status.textContent = 'fetch failed: ' + e.message;
+      }
+    });
+  </script>
+</body>
+</html>

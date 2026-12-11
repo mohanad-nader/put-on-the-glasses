@@ -39,4 +39,12 @@ class FormQueryTest {
     void withQueryWithoutFieldsLeavesNoQuestionMark() {
         assertEquals("https://example.com/s", FormQuery.withQuery("https://example.com/s?old=1", ""));
     }
+
+    @Test
+    void queryParamReadsOneDecodedValue() {
+        assertEquals("https://a.com/x?y=1", FormQuery.queryParam("_u=https%3A%2F%2Fa.com%2Fx%3Fy%3D1&b=2", "_u"));
+        assertEquals("", FormQuery.queryParam("flag&_u=", "_u"));
+        org.junit.jupiter.api.Assertions.assertNull(FormQuery.queryParam("a=1", "_u"));
+        org.junit.jupiter.api.Assertions.assertNull(FormQuery.queryParam(null, "_u"));
+    }
 }

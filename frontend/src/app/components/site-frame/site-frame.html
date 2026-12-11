@@ -7,6 +7,31 @@
   </div>
 }
 
+@if (state.viewerMode() === 'proxy') {
+  @switch (bridge.frameStatus()) {
+    @case ('slow') {
+      <p class="banner info" role="status">
+        <strong>This site is taking a long time to answer.</strong>
+        <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open in a new tab</a>
+      </p>
+    }
+    @case ('no-report') {
+      <p class="banner info" role="status">
+        <strong>This page loaded outside the proxy, so the simulations cannot run on it.</strong>
+        <span>It may be a PDF, a download, or a site that left the proxy.</span>
+        <button class="ghost" type="button" (click)="state.viewerMode.set('wrapper')">Back to wrapper mode</button>
+        <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open in a new tab</a>
+      </p>
+    }
+  }
+  @if (blockedStatus(); as code) {
+    <p class="banner info" role="status">
+      <strong>The site answered with status {{ code }}.</strong>
+      <span>That is often a bot check or a login wall. The page is shown as the site sent it.</span>
+    </p>
+  }
+}
+
 @if (simulated() && state.noMouse()) {
   <p class="notice" role="status">
     <span>Mouse disabled on the site. Use Tab, Shift+Tab, Enter, Space and the arrow keys.</span>
@@ -32,10 +57,13 @@
       <iframe
         #siteFrame
         [src]="src()"
+        (load)="onFrameLoad()"
         [title]="'Website under test: ' + host()"
         [style.filter]="iframeFilter()"
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
-        referrerpolicy="no-referrer"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-presentation"
+        allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write"
+        allowfullscreen
+        referrerpolicy="strict-origin-when-cross-origin"
       ></iframe>
 
       @if (useLens && lensFilter() !== 'none') {
