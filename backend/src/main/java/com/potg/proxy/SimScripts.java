@@ -6,30 +6,45 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
 
 /**
- * Builds the one inline script that HtmlRewriter puts into every proxied page.
- * It reads every classpath:sim/*.js once at startup and joins them in file-name order,
- * which is why the files are called 00-core, 10-keyboard, 20-tremor, 30-screenreader, 40-taborder.
- * The method signature forPage(String) is part of the team contract.
+ * Builds the one inline script that HtmlRewriter puts into every proxied page, and the
+ * inspection-only bundle injected into top-level pages in remote browser mode.
  */
 @Component
 public class SimScripts {
 
+    private static final Set<String> REMOTE_MODULES = Set.of(
+            "00-core.js",
+            "30-screenreader.js",
+            "40-taborder.js");
+
     private final String bundle;
+    private final String remoteBundle;
 
     public SimScripts() {
         try {
             Resource[] files = new PathMatchingResourcePatternResolver().getResources("classpath:sim/*.js");
             Arrays.sort(files, Comparator.comparing((Resource f) -> Objects.requireNonNullElse(f.getFilename(), ""))); // 00-core must come first
-            StringBuilder sb = new StringBuilder();
+            StringBuilder full = new StringBuilder();
+            StringBuilder remote = new StringBuilder();
+            remote.append("(function(){if(window!==window.top)return;")
+                    .append("window.__POTG_REMOTE=true;window.__POTG_PAGE_URL=location.href;\n");
             for (Resource file : files) {
-                sb.append(new String(file.getInputStream().readAllBytes(), StandardCharsets.UTF_8)).append('\n');
+                String text = new String(file.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                full.append(text).append('\n');
+                String name = Objects.requireNonNullElse(file.getFilename(), "");
+                if (REMOTE_MODULES.contains(name)) {
+                    remote.append(text).append('\n');
+                }
             }
-            this.bundle = sb.toString();
+            remote.append("})();");
+            this.bundle = full.toString();
+            this.remoteBundle = remote.toString();
         } catch (IOException e) {
             // unchecked on purpose: a checked exception here would force every caller
             // (and every test that does new SimScripts()) to declare it
@@ -50,6 +65,14 @@ public class SimScripts {
         return "window.__POTG_PAGE_URL=" + js(pageUrl)
                 + ";window.__POTG_STATUS=" + status
                 + ";window.__POTG_COOKIES=" + js(cookies == null ? "" : cookies) + ";\n" + bundle;
+    }
+
+    /**
+     * Inspection-only script for remote browser mode (top frame only): skips 05-net, 10-keyboard,
+     * and 20-tremor because navigation is real and input controls sit at the remote input bridge.
+     */
+    public String forRemote() {
+        return remoteBundle;
     }
 
     // '<' becomes \u003c so a URL can never close the script tag

@@ -4,12 +4,20 @@
   <div class="fig">
     <div class="ftop">
       <b>Tester</b>
-            <span class="url" [title]="state.url()">{{ (state.viewerMode() === 'proxy' ? state.currentUrl() : '') || state.url() || 'No site loaded' }}</span>
-      <span class="tag">{{ state.activeSummary() }}</span>
+      <span class="url" [title]="(state.viewerMode() !== 'wrapper' ? state.currentUrl() : '') || state.url()">{{ (state.viewerMode() !== 'wrapper' ? state.currentUrl() : '') || state.url() || 'No site loaded' }}</span>
+      <button
+        class="ghost proxy-btn"
+        [class.on]="state.viewerMode() !== 'wrapper'"
+        type="button"
+        [attr.aria-pressed]="state.viewerMode() !== 'wrapper'"
+        (click)="state.toggleProxy()"
+      >
+        {{ state.viewerMode() !== 'wrapper' ? 'Proxy: On' : 'Proxy: Off' }}
+      </button>
       @if (state.url()) {
         <button class="ghost" type="button" (click)="changeSite()">Change site</button>
       }
-      <button class="ghost" type="button" (click)="state.reset()" [disabled]="!state.hasActiveMode()">
+      <button class="ghost" type="button" (click)="state.reset()" [disabled]="!state.hasActiveMode() && state.viewerMode() === 'wrapper'">
         Reset
       </button>
     </div>

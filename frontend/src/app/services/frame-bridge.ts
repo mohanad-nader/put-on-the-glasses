@@ -31,6 +31,7 @@ export class FrameBridgeService {
   private readySeen = false;
   private slowTimer: ReturnType<typeof setTimeout> | undefined;
   private reportTimer: ReturnType<typeof setTimeout> | undefined;
+  private remoteSender: ((type: string, payload?: unknown) => void) | null = null;
 
   constructor() {
     window.addEventListener('message', (e) => this.onMessage(e));
@@ -40,6 +41,14 @@ export class FrameBridgeService {
 
   attach(el: HTMLIFrameElement | null): void {
     this.frame = el;
+  }
+
+  registerRemoteSender(sender: ((type: string, payload?: unknown) => void) | null): void {
+    this.remoteSender = sender;
+  }
+
+  recordBlockedKey(): void {
+    this.keyboardBlocked.update((n) => n + 1);
   }
 
   /** A new address was put into the proxy frame: start watching for its ready message. */
@@ -88,6 +97,10 @@ export class FrameBridgeService {
   }
 
   send(type: string, payload?: unknown): void {
+    if (this.state.viewerMode() === 'remote') {
+      this.remoteSender?.(type, payload);
+      return;
+    }
     this.frame?.contentWindow?.postMessage({ source: 'potg', type, payload }, this.targetOrigin);
   }
 

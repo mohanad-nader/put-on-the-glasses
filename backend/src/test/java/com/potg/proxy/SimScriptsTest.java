@@ -68,4 +68,17 @@ class SimScriptsTest {
         // different state and can swallow the rest of the page
         assertFalse(scripts.forPage("http://x/").contains("<!--"));
     }
+
+    @Test
+    void forRemoteIncludesOnlyTopWindowInspectionModules() {
+        String remote = scripts.forRemote();
+        assertTrue(remote.contains("window!==window.top"));
+        assertTrue(remote.contains("window.__POTG_REMOTE=true"));
+        assertTrue(remote.contains("P.modules.screenreader"));
+        assertTrue(remote.contains("P.modules.taborder"));
+        assertFalse(remote.contains("P.net"));
+        assertFalse(remote.contains("P.modules.keyboard"));
+        assertFalse(remote.contains("P.modules.tremor"));
+        assertFalse(remote.toLowerCase().contains("</script"));
+    }
 }

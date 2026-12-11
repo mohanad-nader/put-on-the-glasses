@@ -4,6 +4,7 @@ import { SimulationPanel } from '../../components/simulation-panel/simulation-pa
 import { SiteFrame } from '../../components/site-frame/site-frame';
 import { UrlForm } from '../../components/url-form/url-form';
 import { SimulationStateService } from '../../services/simulation-state';
+import { RemoteBrowserService } from '../../services/remote-browser';
 
 @Component({
   selector: 'app-tester',
@@ -13,6 +14,7 @@ import { SimulationStateService } from '../../services/simulation-state';
 })
 export class Tester {
   protected readonly state = inject(SimulationStateService);
+  private readonly remote = inject(RemoteBrowserService);
   private readonly router = inject(Router);
 
   constructor() {
@@ -28,6 +30,7 @@ export class Tester {
   }
 
   protected changeSite(): void {
+    this.remote.resetSession();
     this.state.clearUrl();
     this.router.navigate([], { queryParams: {}, replaceUrl: true });
   }

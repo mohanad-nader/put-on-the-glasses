@@ -25,13 +25,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tag {
-  background: var(--gold);
-  color: var(--pine);
-  font-weight: 700;
-  padding: 4px 12px;
-  border-radius: 999px;
-  font-size: 0.85rem;
+.proxy-btn {
+  background: rgba(248, 250, 245, 0.14);
+  color: var(--paper);
+  border: 1.5px solid rgba(248, 250, 245, 0.35);
+}
+.proxy-btn:hover {
+  background: rgba(248, 250, 245, 0.24);
+}
+.proxy-btn.on {
+  background: var(--good);
+  color: #fff;
+  border-color: #7ee0a4;
+}
+.proxy-btn.on:hover {
+  background: #23663e;
 }
 .fbody {
   display: grid;

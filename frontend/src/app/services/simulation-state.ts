@@ -3,7 +3,7 @@ import { ColorBlindness, cvdFilterId, cvdOption } from '../data/cvd-types';
 import { FrameConfig } from '../models/frame-messages';
 
 export type { ColorBlindness } from '../data/cvd-types';
-export type ViewerMode = 'wrapper' | 'proxy';
+export type ViewerMode = 'wrapper' | 'proxy' | 'remote';
 
 export const DEFAULT_BLUR = 1.6; // px
 export const DEFAULT_CONTRAST = 0.7; // 1 = normal
@@ -25,7 +25,7 @@ export class SimulationStateService {
   readonly noKeyboard = signal(false);
   readonly sideBySide = signal(false);
 
-  // Viewer: wrapper (M1, plain iframe) or proxy (M2, page served by Spring Boot)
+  // Viewer: wrapper (plain iframe), proxy (rewritten HTML iframe), or remote (headless Chromium stream)
   readonly viewerMode = signal<ViewerMode>('wrapper');
   // Address shown in the URL bar; follows navigation inside the proxy.
   readonly currentUrl = signal('');
@@ -142,7 +142,20 @@ export class SimulationStateService {
 
   clearUrl(): void {
     this.url.set('');
+    this.currentUrl.set('');
     this.urlError.set('');
+  }
+
+  /** Switches from wrapper to remote (unified Proxy mode) when a simulation needs DOM/input hooks. */
+  private ensureInsidePage(): void {
+    if (this.viewerMode() === 'wrapper') {
+      this.viewerMode.set('remote');
+    }
+  }
+
+  /** Toggles unified Proxy mode (headless remote browser) on or off. */
+  toggleProxy(): void {
+    this.viewerMode.set(this.viewerMode() === 'wrapper' ? 'remote' : 'wrapper');
   }
 
   /** Rule from the proposal: no mouse and no keyboard can't both be on. */
@@ -157,7 +170,7 @@ export class SimulationStateService {
     this.noKeyboard.set(on);
     if (on) {
       this.noMouse.set(false);
-      this.viewerMode.set('proxy');
+      this.ensureInsidePage();
     }
   }
 
@@ -169,7 +182,7 @@ export class SimulationStateService {
     const on = !this.tremor();
     this.tremor.set(on);
     if (on) {
-      this.viewerMode.set('proxy');
+      this.ensureInsidePage();
     }
   }
 
@@ -177,7 +190,7 @@ export class SimulationStateService {
     const on = !this.screenReader();
     this.screenReader.set(on);
     if (on) {
-      this.viewerMode.set('proxy');
+      this.ensureInsidePage();
     }
   }
 
@@ -185,7 +198,7 @@ export class SimulationStateService {
     const on = !this.tabOrder();
     this.tabOrder.set(on);
     if (on) {
-      this.viewerMode.set('proxy');
+      this.ensureInsidePage();
     }
   }
 

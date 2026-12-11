@@ -69,4 +69,10 @@ describe('SimulationPanel', () => {
   it('exposes switches with the switch role', () => {
     expect(switchFor('No mouse').getAttribute('role')).toBe('switch');
   });
+
+  it('does not show a separate Viewer section in the side panel', () => {
+    const summaries = Array.from(root.querySelectorAll('summary')).map((s) => s.textContent?.trim());
+    expect(summaries).not.toContain('Viewer');
+    expect(root.textContent).not.toContain('Remote browser');
+  });
 });

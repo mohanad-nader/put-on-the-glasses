@@ -61,11 +61,11 @@ describe('InspectPanel', () => {
     expect(rows().length).toBe(0);
   });
 
-  it('turning the switch on turns the mode on and switches to proxy mode', async () => {
+  it('turning the switch on turns the mode on and switches to remote proxy mode', async () => {
     switchFor('Screen-reader view').click();
     await flush();
     expect(state.screenReader()).toBe(true);
-    expect(state.viewerMode()).toBe('proxy');
+    expect(state.viewerMode()).toBe('remote');
     expect(root.textContent).toContain('Waiting for the page to report its content.');
   });
 
@@ -158,11 +158,11 @@ describe('InspectPanel', () => {
     expect(root.textContent).toContain('Waiting for the page to report its tab stops.');
   });
 
-  it('the tab-order switch turns the mode on and switches to proxy mode', async () => {
+  it('the tab-order switch turns the mode on and switches to remote proxy mode', async () => {
     switchFor('Tab-order overlay').click();
     await flush();
     expect(state.tabOrder()).toBe(true);
-    expect(state.viewerMode()).toBe('proxy');
+    expect(state.viewerMode()).toBe('remote');
   });
 
   it('keeps its helper members reachable for the template', () => {

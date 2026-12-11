@@ -24,3 +24,25 @@ export interface ProxyError {
   code: string;
   message: string;
 }
+
+export interface RemoteTab {
+  id: string;
+  url: string;
+  title: string;
+  active: boolean;
+  isPopup: boolean;
+}
+
+export interface RemoteState {
+  sessionId: string;
+  url: string;
+  title: string;
+  status: number | null;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  width: number;
+  height: number;
+  tabs: RemoteTab[];
+  activeTabId: string | null;
+}

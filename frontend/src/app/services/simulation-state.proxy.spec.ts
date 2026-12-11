@@ -32,11 +32,20 @@ describe('SimulationStateService (proxy modes)', () => {
     expect(s.noMouse()).toBe(false);
   });
 
-  it('turning on a proxy-only mode switches the viewer to proxy', () => {
+  it('turning on a proxy-only mode switches the viewer to remote (unified proxy)', () => {
     const s = make();
     expect(s.viewerMode()).toBe('wrapper');
     s.toggleTremor();
-    expect(s.viewerMode()).toBe('proxy');
+    expect(s.viewerMode()).toBe('remote');
+  });
+
+  it('toggleProxy switches between wrapper and remote', () => {
+    const s = make();
+    expect(s.viewerMode()).toBe('wrapper');
+    s.toggleProxy();
+    expect(s.viewerMode()).toBe('remote');
+    s.toggleProxy();
+    expect(s.viewerMode()).toBe('wrapper');
   });
 
   it('setTremorAmp clamps between 0 and 30', () => {
@@ -59,6 +68,16 @@ describe('SimulationStateService (proxy modes)', () => {
     expect(s.tabOrder()).toBe(false);
     expect(s.tremorAmp()).toBe(8);
     expect(s.viewerMode()).toBe('wrapper');
+  });
+
+  it('turning on an inside-page mode keeps remote mode if already in remote mode', () => {
+    const s = make();
+    s.viewerMode.set('remote');
+    s.toggleScreenReader();
+    s.toggleTabOrder();
+    s.toggleTremor();
+    s.setNoKeyboard(true);
+    expect(s.viewerMode()).toBe('remote');
   });
 
   it('frameConfig has the shape the injected script expects', () => {

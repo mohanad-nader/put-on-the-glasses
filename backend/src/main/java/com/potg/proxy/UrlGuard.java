@@ -20,6 +20,10 @@ public class UrlGuard {
         this.props = props;
     }
 
+    public boolean allowsPrivate() {
+        return props.allowPrivate();
+    }
+
     /** Returns a clean absolute URI (no fragment) or throws a ProxyException. */
     public URI check(String raw) {
         URI uri = parse(raw);

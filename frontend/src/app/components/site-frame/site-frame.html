@@ -1,34 +1,126 @@
 <p class="flabel">{{ host() }}, {{ sizeLabel() }}</p>
-@if (bridge.proxyError(); as err) {
-  <div class="banner" role="alert">
-    <strong>{{ err.message }}</strong>
-    <span class="code">{{ err.code }}</span>
-    <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open in a new tab</a>
-  </div>
-}
 
-@if (state.viewerMode() === 'proxy') {
-  @switch (bridge.frameStatus()) {
-    @case ('slow') {
-      <p class="banner info" role="status">
-        <strong>This site is taking a long time to answer.</strong>
-        <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open in a new tab</a>
-      </p>
-    }
-    @case ('no-report') {
-      <p class="banner info" role="status">
-        <strong>This page loaded outside the proxy, so the simulations cannot run on it.</strong>
-        <span>It may be a PDF, a download, or a site that left the proxy.</span>
-        <button class="ghost" type="button" (click)="state.viewerMode.set('wrapper')">Back to wrapper mode</button>
-        <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open in a new tab</a>
-      </p>
+@if (isRemote()) {
+  @if (simulated()) {
+    <div class="rbar" role="toolbar" aria-label="Remote browser controls">
+      <div class="rnav">
+        <button
+          class="ghost sm"
+          type="button"
+          (click)="remote.goBack()"
+          [disabled]="!remote.remoteState()?.canGoBack"
+          aria-label="Back"
+        >
+          Back
+        </button>
+        <button
+          class="ghost sm"
+          type="button"
+          (click)="remote.goForward()"
+          [disabled]="!remote.remoteState()?.canGoForward"
+          aria-label="Forward"
+        >
+          Forward
+        </button>
+        <button class="ghost sm" type="button" (click)="remote.reload()">Reload</button>
+        @if (remote.audioNeedsGesture() && remote.audioEnabled()) {
+          <button class="ghost sm sound-prompt" type="button" (click)="remote.unlockAudio()">
+            Enable sound
+          </button>
+        } @else {
+          <button
+            class="ghost sm"
+            type="button"
+            [attr.aria-pressed]="remote.audioEnabled()"
+            (click)="remote.toggleAudio()"
+          >
+            {{ remote.audioEnabled() ? 'Sound: On' : 'Sound: Muted' }}
+          </button>
+        }
+      </div>
+      <span class="rstatus" [class.live]="remote.connectionStatus() === 'connected'" role="status">
+        {{ remoteStatusLabel() }}
+      </span>
+    </div>
+
+    @if ((remote.remoteState()?.tabs?.length ?? 0) > 1) {
+      <div class="rtabs" role="tablist" aria-label="Remote browser tabs and login popups">
+        @for (t of remote.remoteState()!.tabs; track t.id) {
+          <div class="rtab" [class.active]="t.active">
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="t.active"
+              (click)="remote.switchTab(t.id)"
+              [title]="t.url"
+            >
+              {{ t.isPopup ? 'Popup: ' : '' }}{{ t.title || t.url || 'New tab' }}
+            </button>
+            @if (t.isPopup) {
+              <button
+                type="button"
+                class="rtab-close"
+                (click)="remote.closeTab(t.id)"
+                aria-label="Close popup tab"
+              >
+                ×
+              </button>
+            }
+          </div>
+        }
+      </div>
     }
   }
+
+  @if (remote.remoteError(); as rerr) {
+    <div class="banner" role="alert">
+      <strong>{{ rerr.message }}</strong>
+      <span class="code">{{ rerr.code }}</span>
+      <button class="ghost sm" type="button" (click)="remote.reconnect()">Reconnect</button>
+      <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open in a new tab</a>
+    </div>
+  }
+
   @if (blockedStatus(); as code) {
     <p class="banner info" role="status">
       <strong>The site answered with status {{ code }}.</strong>
-      <span>That is often a bot check or a login wall. The page is shown as the site sent it.</span>
+      <span>That is often a bot check or a login wall. Use the remote viewport below to interact or sign in.</span>
     </p>
+  }
+} @else {
+  @if (bridge.proxyError(); as err) {
+    <div class="banner" role="alert">
+      <strong>{{ err.message }}</strong>
+      <span class="code">{{ err.code }}</span>
+      <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open in a new tab</a>
+    </div>
+  }
+
+  @if (state.viewerMode() === 'proxy') {
+    @switch (bridge.frameStatus()) {
+      @case ('slow') {
+        <p class="banner info" role="status">
+          <strong>This site is taking a long time to answer.</strong>
+          <button class="ghost" type="button" (click)="state.viewerMode.set('remote')">Switch to Remote browser</button>
+          <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open in a new tab</a>
+        </p>
+      }
+      @case ('no-report') {
+        <p class="banner info" role="status">
+          <strong>This page loaded outside the proxy, so the simulations cannot run on it.</strong>
+          <span>It may be a PDF, a download, or a site that left the proxy.</span>
+          <button class="ghost" type="button" (click)="state.viewerMode.set('remote')">Try Remote browser</button>
+          <button class="ghost" type="button" (click)="state.viewerMode.set('wrapper')">Back to wrapper mode</button>
+          <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open in a new tab</a>
+        </p>
+      }
+    }
+    @if (blockedStatus(); as code) {
+      <p class="banner info" role="status">
+        <strong>The site answered with status {{ code }}.</strong>
+        <span>That is often a bot check or a login wall. The page is shown as the site sent it.</span>
+      </p>
+    }
   }
 }
 
@@ -54,25 +146,50 @@
       [style.height.px]="logicalHeight()"
       [style.transform]="'scale(' + scale() + ')'"
     >
-      <iframe
-        #siteFrame
-        [src]="src()"
-        (load)="onFrameLoad()"
-        [title]="'Website under test: ' + host()"
-        [style.filter]="iframeFilter()"
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-presentation"
-        allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write"
-        allowfullscreen
-        referrerpolicy="strict-origin-when-cross-origin"
-      ></iframe>
+      @if (isRemote()) {
+        <canvas
+          #remoteCanvas
+          class="remote-canvas"
+          [class.tremor-active]="simulated() && state.tremor()"
+          [attr.width]="logicalWidth()"
+          [attr.height]="logicalHeight()"
+          [attr.aria-label]="'Remote browser view of ' + host()"
+          [style.filter]="filter()"
+          tabindex="0"
+          (mousedown)="onCanvasMouseDown($event)"
+          (mouseup)="onCanvasMouseUp($event)"
+          (mousemove)="onCanvasMouseMove($event)"
+          (mouseleave)="onCanvasMouseLeave()"
+          (contextmenu)="$event.preventDefault()"
+          (keydown)="onCanvasKeyDown($event)"
+          (keyup)="onCanvasKeyUp($event)"
+          (paste)="onCanvasPaste($event)"
+        ></canvas>
 
-      @if (useLens && lensFilter() !== 'none') {
-        <div
-          class="lens"
-          aria-hidden="true"
-          [style.backdrop-filter]="lensFilter()"
-          [style.-webkit-backdrop-filter]="lensFilter()"
-        ></div>
+        @if (simulated() && state.tremor()) {
+          <div #tremorCursor class="tremor-cursor" aria-hidden="true"></div>
+        }
+      } @else {
+        <iframe
+          #siteFrame
+          [src]="src()"
+          (load)="onFrameLoad()"
+          [title]="'Website under test: ' + host()"
+          [style.filter]="iframeFilter()"
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-presentation"
+          allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write"
+          allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin"
+        ></iframe>
+
+        @if (useLens && lensFilter() !== 'none') {
+          <div
+            class="lens"
+            aria-hidden="true"
+            [style.backdrop-filter]="lensFilter()"
+            [style.-webkit-backdrop-filter]="lensFilter()"
+          ></div>
+        }
       }
 
       @if (simulated() && state.lowVision() && state.tunnelVision()) {
@@ -86,11 +203,16 @@
   </div>
 </div>
 
-<p class="hint">
-  Blank frame? Many sites refuse to be shown inside another page.
-  <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open the site in a new tab</a>
-  (without simulation).
-  @if (state.viewerMode() === 'wrapper') {
-    <button class="ghost" type="button" (click)="state.viewerMode.set('proxy')">Try proxy mode</button>
-  }
-</p>
+@if (isRemote()) {
+  <p class="hint">
+    Proxy active via isolated headless browser. Scroll, video, audio and sign-in popups stay inside the viewport.
+    <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open the site in a new tab</a>
+    (without simulation).
+  </p>
+} @else {
+  <p class="hint">
+    Blank frame? Many sites refuse to be shown inside another page — enable <strong>Proxy</strong> in the top bar.
+    <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open the site in a new tab</a>
+    (without simulation).
+  </p>
+}
