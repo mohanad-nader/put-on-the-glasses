@@ -358,6 +358,14 @@ public class RemoteSession implements AutoCloseable {
                     }
                 }
             }
+            case "evaluate" -> {
+                TabState active = activeTab();
+                if (active == null) {
+                    broadcastText(wrapMessage("eval-result", Map.of("error", "There is no page to evaluate yet.")));
+                } else {
+                    cdpOps.execute(() -> evaluate(active));
+                }
+            }
             case "sr-focus" -> {
                 int itemId = msg.path("id").asInt(-1);
                 TabState active = activeTab();
@@ -1055,6 +1063,7 @@ public class RemoteSession implements AutoCloseable {
                 lastTabInfoJson = out;
                 broadcastText(out);
             }
+            case "eval-result" -> broadcastText(wrapMessage("eval-result", payload));
             default -> {
                 // ignore unknown script reports
             }
@@ -1165,6 +1174,26 @@ public class RemoteSession implements AutoCloseable {
 
     private void pushConfig(TabState tab) {
         dispatchToPage(tab, "config", this.config);
+    }
+
+    /**
+     * Evaluation: the page cannot load axe-core from its own site, so it is put into the page here
+     * and sim/50-evaluate.js (already in the page) runs it and reports "eval-result" back.
+     */
+    private void evaluate(TabState tab) {
+        String axe = scripts.axeSource();
+        if (axe == null) {
+            broadcastText(wrapMessage("eval-result", Map.of("error",
+                    "axe-core is not installed on the tester server. Run backend/scripts/vendor-axe.cjs.")));
+            return;
+        }
+        try {
+            cdp.send(tab.cdpSessionId, "Runtime.evaluate", Map.of("expression", "if (!window.axe) {\n" + axe + "\n}")).join();
+        } catch (RuntimeException e) {
+            broadcastText(wrapMessage("eval-result", Map.of("error", "axe-core could not be put into the page.")));
+            return;
+        }
+        dispatchToPage(tab, "evaluate", null);
     }
 
     private void dispatchToPage(TabState tab, String type, Object payload) {

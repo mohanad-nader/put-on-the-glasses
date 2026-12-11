@@ -48,5 +48,33 @@
     </div>
   </div>
 
+  @if (state.url()) {
+    <section class="evaluation" aria-labelledby="eval-h">
+      <h2 id="eval-h">Evaluate this page</h2>
+      <p class="lead">
+        Runs axe-core and a few extra checks on the page that is loaded and gives it a score from 0 to 100.
+        The page is opened through the proxy for this.
+      </p>
+      <button class="btn" type="button" (click)="evaluate()" [disabled]="bridge.evalStatus() === 'running'">
+        {{ report() ? 'Evaluate again' : 'Evaluate page' }}
+      </button>
+
+      @switch (bridge.evalStatus()) {
+        @case ('running') {
+          <p class="eval-status" role="status">Checking the page. This can take a few seconds.</p>
+        }
+        @case ('error') {
+          <p class="eval-status error" role="alert">
+            <strong>The page could not be evaluated.</strong> {{ bridge.evalError() }}
+          </p>
+        }
+      }
+
+      @if (report(); as r) {
+        <app-evaluation-report [report]="r" />
+      }
+    </section>
+  }
+
   <p class="sr" role="status">Simulating: {{ state.activeSummary() }}</p>
 </section>

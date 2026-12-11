@@ -1,6 +1,7 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
 import { API_BASE } from '../config';
-import { ProxyError, SrItem, TabInfo } from '../models/frame-messages';
+import { RawEvaluation } from '../models/evaluation';
+import { EvalFailure, ProxyError, SrItem, TabInfo } from '../models/frame-messages';
 import { SimulationStateService } from './simulation-state';
 
 /**
@@ -13,6 +14,10 @@ export type FrameStatus = 'idle' | 'loading' | 'ready' | 'no-report' | 'slow';
 export const SLOW_MS = 15_000;
 /** Grace period after the iframe's load event for our ready message to arrive. */
 export const REPORT_GRACE_MS = 1_500;
+/** How long the evaluation may take before it is reported as failed. */
+export const EVAL_TIMEOUT_MS = 60_000;
+
+export type EvalStatus = 'idle' | 'running' | 'done' | 'error';
 
 @Injectable({ providedIn: 'root' })
 export class FrameBridgeService {
@@ -28,6 +33,14 @@ export class FrameBridgeService {
   /** The site's own HTTP status for the current page (403 and 503 often mean a bot check). */
   readonly upstreamStatus = signal<number | null>(null);
 
+  // Evaluation: the raw findings of the page, turned into a report by evaluation-report.ts
+  readonly evalStatus = signal<EvalStatus>('idle');
+  readonly evalResult = signal<RawEvaluation | null>(null);
+  readonly evalError = signal<string | null>(null);
+
+  private remoteLoaded = false; // remote browser: the current page has finished loading
+  private evalPending = false; // asked to evaluate, waiting for the proxy page to be ready
+  private evalTimer: ReturnType<typeof setTimeout> | undefined;
   private readySeen = false;
   private slowTimer: ReturnType<typeof setTimeout> | undefined;
   private reportTimer: ReturnType<typeof setTimeout> | undefined;
@@ -91,6 +104,75 @@ export class FrameBridgeService {
     }, REPORT_GRACE_MS);
   }
 
+  /** The remote browser reports whether its current page has finished loading (see RemoteBrowserService). */
+  setRemoteLoaded(loaded: boolean): void {
+    this.remoteLoaded = loaded;
+    if (loaded && this.evalPending && this.state.viewerMode() === 'remote') {
+      this.evalPending = false;
+      this.send('evaluate');
+    }
+  }
+
+  /** The result of an evaluation, from the iframe (postMessage) or from the remote browser (WebSocket). */
+  receiveEvalResult(payload: RawEvaluation | EvalFailure | null | undefined): void {
+    this.onEvalResult(payload);
+  }
+
+  /**
+   * Asks the page to check itself. The check needs to look inside the page, so Proxy mode
+   * (the remote browser) is switched on when it is off; the request is sent as soon as the page is loaded.
+   */
+  evaluate(): void {
+    clearTimeout(this.evalTimer);
+    this.evalError.set(null);
+    this.evalStatus.set('running');
+    this.evalTimer = setTimeout(
+      () => this.failEvaluation('The check took too long. The page may still be loading, try again.'),
+      EVAL_TIMEOUT_MS
+    );
+    const mode = this.state.viewerMode();
+    if (mode === 'wrapper') {
+      this.evalPending = true;
+      this.state.viewerMode.set('remote');
+    } else if (mode === 'remote') {
+      if (this.remoteLoaded) this.send('evaluate');
+      else this.evalPending = true;
+    } else if (this.frameStatus() === 'ready') {
+      this.send('evaluate');
+    } else {
+      this.evalPending = true;
+    }
+  }
+
+  /** A different site was chosen: the old report no longer describes what is on screen. */
+  resetEvaluation(): void {
+    clearTimeout(this.evalTimer);
+    this.evalPending = false;
+    this.evalResult.set(null);
+    this.evalError.set(null);
+    this.evalStatus.set('idle');
+  }
+
+  private failEvaluation(message: string): void {
+    clearTimeout(this.evalTimer);
+    this.evalPending = false;
+    this.evalError.set(message);
+    this.evalStatus.set('error');
+  }
+
+  private onEvalResult(payload: RawEvaluation | EvalFailure | null | undefined): void {
+    if (this.evalStatus() !== 'running') return; // nobody asked, or it already timed out
+    if (payload && 'error' in payload && payload.error) {
+      this.failEvaluation(String(payload.error));
+    } else if (payload && 'rules' in payload && Array.isArray(payload.rules)) {
+      clearTimeout(this.evalTimer);
+      this.evalResult.set(payload);
+      this.evalStatus.set('done');
+    } else {
+      this.failEvaluation('The page sent a result that could not be read.');
+    }
+  }
+
   private clearTimers(): void {
     clearTimeout(this.slowTimer);
     clearTimeout(this.reportTimer);
@@ -122,6 +204,12 @@ export class FrameBridgeService {
         this.state.currentUrl.set(m.payload?.url ?? '');
         // a fresh page has forgotten the settings
         this.send('config', this.state.frameConfig());
+        if (this.evalPending) {
+          this.evalPending = false;
+          this.send('evaluate');
+        } else if (this.evalStatus() === 'running') {
+          this.failEvaluation('The page was reloaded while it was being checked. Try again.');
+        }
         break;
       }
       case 'navigated':
@@ -137,8 +225,12 @@ export class FrameBridgeService {
       case 'keyboard-blocked':
         this.keyboardBlocked.set(m.payload?.count ?? 0);
         break;
+      case 'eval-result':
+        this.receiveEvalResult(m.payload);
+        break;
       case 'proxy-error':
         this.clearTimers();
+        if (this.evalStatus() === 'running') this.failEvaluation('The page could not be loaded, so it was not checked.');
         this.frameStatus.set('idle');
         this.proxyError.set(m.payload);
         break;

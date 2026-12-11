@@ -1,0 +1,154 @@
+@let r = report();
+
+<div class="head">
+  <div class="score" [class]="r.band?.id ?? 'none'">
+    @if (r.score !== null) {
+      <span class="num">{{ r.score }}</span><span class="of">/ 100</span>
+    } @else {
+      <span class="num">n/a</span>
+    }
+  </div>
+  <div class="meta">
+    <h3>
+      @if (r.band) {
+        {{ r.band.label }}
+      } @else {
+        No score
+      }
+    </h3>
+    <p class="url">{{ r.title || r.url }}</p>
+    <p class="small">
+      {{ r.checksRun }} checks applied, {{ r.checksPassed }} passed, {{ r.checksFailed }} failed.
+      @if (finished(); as when) {
+        Checked {{ when | date: 'medium' }}.
+      }
+      @if (r.axeVersion) {
+        Engine: axe-core {{ r.axeVersion }} plus extra checks.
+      }
+    </p>
+    <div class="actions">
+      <button class="ghost" type="button" (click)="downloadMarkdown()">Download report (.md)</button>
+      <button class="ghost" type="button" (click)="downloadJson()">Download data (.json)</button>
+    </div>
+  </div>
+</div>
+<p class="disclaimer" role="note">{{ note }}</p>
+
+@if (r.score === null) {
+  <p class="empty" role="status">No check applied to this page, so there is nothing to score. Is the page empty or still loading?</p>
+}
+
+<h3 class="h">Score by principle</h3>
+<ul class="subs">
+  @for (s of r.subScores; track s.principle) {
+    <li>
+      <span class="label">{{ s.label }}</span>
+      <span class="bar" aria-hidden="true"><i [style.width.%]="s.score ?? 0"></i></span>
+      <span class="value">
+        @if (s.score !== null) {
+          {{ s.score }}
+          <small>{{ s.failed }} of {{ s.checks }} checks failed</small>
+        } @else {
+          n/a <small>no checks applied</small>
+        }
+      </span>
+    </li>
+  }
+</ul>
+
+@if (r.quickWins.length) {
+  <h3 class="h">Quick wins</h3>
+  <p class="small">The fixes that raise the score the most.</p>
+  <ol class="wins">
+    @for (q of r.quickWins; track q.id) {
+      <li>
+        <b>{{ q.help }}</b>
+        <span class="gain">+{{ q.gain }} points</span>
+        <small>{{ q.failing }} of {{ q.applicable }} elements, {{ impactLabel[q.impact] }}</small>
+      </li>
+    }
+  </ol>
+}
+
+<h3 class="h">Issues ({{ r.issues.length }})</h3>
+@if (!r.issues.length) {
+  <p class="small">No failing checks. Look at the items that need a person below.</p>
+}
+@for (issue of r.issues; track issue.id) {
+  <details class="issue">
+    <summary>
+      <span class="impact" [class]="issue.impact">{{ impactLabel[issue.impact] }}</span>
+      <span class="title">{{ issue.help }}</span>
+      <span class="count">{{ issue.failing }} of {{ issue.applicable }} elements</span>
+    </summary>
+    <div class="body">
+      <p>{{ issue.description }}</p>
+      <p class="chips">
+        @for (c of issue.criteria; track c.id) {
+          <span class="chip">WCAG {{ c.id }} {{ c.name }}</span>
+        }
+        @if (issue.level) {
+          <span class="chip">Level {{ issue.level }}</span>
+        }
+        <span class="chip">{{ gainText(issue) }}</span>
+      </p>
+      <p class="fix"><b>How to fix:</b> {{ fixOf(issue) }}</p>
+      <ul class="nodes">
+        @for (n of issue.nodes; track $index) {
+          <li>
+            <code class="sel">{{ n.target }}</code>
+            <code class="html">{{ n.html }}</code>
+            @if (n.message && n.message !== fixOf(issue)) {
+              <span class="msg">{{ n.message }}</span>
+            }
+          </li>
+        }
+      </ul>
+      @if (issue.hiddenNodes > 0) {
+        <p class="small">…and {{ issue.hiddenNodes }} more elements. Fix these and run the check again.</p>
+      }
+      @if (issue.helpUrl) {
+        <p><a [href]="issue.helpUrl" target="_blank" rel="noopener noreferrer">Learn more (opens in a new tab)</a></p>
+      }
+    </div>
+  </details>
+}
+
+<h3 class="h">Needs manual review</h3>
+<p class="small">These are not part of the score. A script cannot decide them, a person has to look.</p>
+@if (r.review.length) {
+  <h4>The checker was unsure about</h4>
+  <ul class="review">
+    @for (item of r.review; track item.id) {
+      <li>
+        <details>
+          <summary>{{ item.help }} <span class="count">{{ item.count }} elements</span></summary>
+          <ul class="nodes">
+            @for (n of item.nodes; track $index) {
+              <li>
+                <code class="sel">{{ n.target }}</code>
+                <code class="html">{{ n.html }}</code>
+                @if (n.message) {
+                  <span class="msg">{{ n.message }}</span>
+                }
+              </li>
+            }
+          </ul>
+          @if (item.helpUrl) {
+            <a [href]="item.helpUrl" target="_blank" rel="noopener noreferrer">Learn more (opens in a new tab)</a>
+          }
+        </details>
+      </li>
+    }
+  </ul>
+}
+<h4>Always check by hand</h4>
+<ul class="manual">
+  @for (m of manualChecks; track m.id) {
+    <li>
+      <b>{{ m.title }}</b>
+      <span class="small">WCAG {{ m.criteria.join(', ') }}</span>
+      <span>{{ m.detail }}</span>
+    </li>
+  }
+</ul>
