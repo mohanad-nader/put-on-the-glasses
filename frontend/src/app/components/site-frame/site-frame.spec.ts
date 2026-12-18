@@ -71,7 +71,7 @@ describe('SiteFrame', () => {
   });
 
   it('narrows the frame to 320 px for zoom and reflow', async () => {
-    expect(root.querySelector<HTMLElement>('.artboard')!.style.width).toBe('1440px');
+    expect(root.querySelector<HTMLElement>('.artboard')!.style.width).toBe('1280px');
     state.zoomReflow.set(true);
     await flush();
     expect(root.querySelector<HTMLElement>('.artboard')!.style.width).toBe('320px');

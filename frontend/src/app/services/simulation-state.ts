@@ -8,7 +8,7 @@ export type ViewerMode = 'wrapper' | 'proxy' | 'remote';
 export const DEFAULT_BLUR = 1.6; // px
 export const DEFAULT_CONTRAST = 0.7; // 1 = normal
 export const DEFAULT_TUNNEL = 40; // size of the clear area, in percent
-export const DESKTOP_FRAME_WIDTH = 1440;
+export const DESKTOP_FRAME_WIDTH = 1280;
 export const REFLOW_FRAME_WIDTH = 320;
 
 @Injectable({ providedIn: 'root' })

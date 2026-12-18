@@ -168,17 +168,3 @@
     </div>
   </div>
 </div>
-
-@if (isRemote()) {
-  <p class="hint">
-    Proxy active via isolated headless browser. Scroll, video, audio and sign-in popups stay inside the viewport.
-    <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open the site in a new tab</a>
-    (without simulation).
-  </p>
-} @else {
-  <p class="hint">
-    Blank frame? Many sites refuse to be shown inside another page — enable <strong>Proxy</strong> in the top bar.
-    <a [href]="state.url()" target="_blank" rel="noopener noreferrer">Open the site in a new tab</a>
-    (without simulation).
-  </p>
-}

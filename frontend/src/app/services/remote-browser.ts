@@ -20,6 +20,7 @@ export class RemoteBrowserService {
   readonly connectionStatus = signal<RemoteConnectionStatus>('idle');
   readonly remoteState = signal<RemoteState | null>(null);
   readonly remoteError = signal<ProxyError | null>(null);
+  readonly frameSize = signal<{ w: number; h: number } | null>(null);
   readonly audioEnabled = signal(true);
   readonly audioNeedsGesture = signal(false);
 
@@ -93,6 +94,7 @@ export class RemoteBrowserService {
     this.activeUrl = '';
     this.lastFrame = null;
     this.pendingFrame = null;
+    this.frameSize.set(null);
     this.remoteState.set(null);
     this.remoteError.set(null);
     this.bridge.srItems.set([]);
@@ -483,6 +485,7 @@ export class RemoteBrowserService {
     if (typeof createImageBitmap === 'function') {
       createImageBitmap(blob)
         .then((bitmap) => {
+          this.frameSize.set({ w: bitmap.width, h: bitmap.height });
           this.drawToCanvases(bitmap);
           bitmap.close();
         })
@@ -499,6 +502,7 @@ export class RemoteBrowserService {
       const url = URL.createObjectURL(blob);
       const img = new Image();
       img.onload = () => {
+        this.frameSize.set({ w: img.naturalWidth, h: img.naturalHeight });
         this.drawToCanvases(img);
         URL.revokeObjectURL(url);
         this.decodeInFlight = false;

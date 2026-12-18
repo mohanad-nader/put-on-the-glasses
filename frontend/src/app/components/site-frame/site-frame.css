@@ -87,7 +87,7 @@
 .measure {
   flex: none;
   width: 100%;
-  height: clamp(420px, calc(100dvh - 205px), 900px);
+  height: clamp(420px, calc(100dvh - 185px), 860px);
 }
 .stage {
   position: relative;
