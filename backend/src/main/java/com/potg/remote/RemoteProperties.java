@@ -30,7 +30,7 @@ public record RemoteProperties(
             screencastQuality = 82;
         }
         if (maxWidth <= 0) {
-            maxWidth = 1280;
+            maxWidth = 1920;
         }
         if (maxHeight <= 0) {
             maxHeight = 1400;
@@ -38,6 +38,6 @@ public record RemoteProperties(
     }
 
     public static RemoteProperties defaults() {
-        return new RemoteProperties(true, "", false, 10, 15, 82, 1280, 1400);
+        return new RemoteProperties(true, "", false, 10, 15, 82, 1920, 1400);
     }
 }

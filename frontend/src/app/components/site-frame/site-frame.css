@@ -3,35 +3,17 @@
   flex-direction: column;
   min-width: 0;
 }
-.flabel {
-  margin: 0 0 8px;
-  font-size: 0.88rem;
-  color: var(--muted);
-}
-.rbar {
+.fmeta {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
-  margin: 0 0 8px;
+  margin: 0 0 6px;
 }
-.rnav {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.ghost.sm {
-  min-height: 32px;
-  padding: 4px 10px;
-  font-size: 0.84rem;
-}
-.ghost:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.ghost.sound-prompt {
-  outline: 2px solid var(--pine);
+.flabel {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 .rstatus {
   font-size: 0.82rem;
@@ -104,8 +86,8 @@
 }
 .measure {
   flex: none;
-  /* Definite height so the frame can fit both ways; follows the screen height. */
-  height: clamp(420px, calc(100dvh - 270px), 900px);
+  width: 100%;
+  height: clamp(420px, calc(100dvh - 205px), 900px);
 }
 .stage {
   position: relative;

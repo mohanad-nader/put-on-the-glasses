@@ -87,21 +87,25 @@ export class SiteFrame {
     this.simulated() && this.state.zoomReflow() ? REFLOW_FRAME_WIDTH : DESKTOP_FRAME_WIDTH
   );
 
-  /** Desktop frames keep a real 16:10 screen shape instead of stretching to the container. */
+  /** Desktop frames keep a standard 16:9 (1440x810) ratio so websites render normally. */
   private readonly fixedHeight = computed(() =>
-    this.simulated() && this.state.zoomReflow() ? 0 : Math.round((this.logicalWidth() * 10) / 16)
+    this.simulated() && this.state.zoomReflow() ? 0 : Math.round((this.logicalWidth() * 9) / 16)
   );
 
-  /** "Fit width and height": shrinks to fit the viewer, never scales past 100%. */
+  /** Scales the frame to fit inside the viewer while preserving 16:9 desktop proportions. */
   protected readonly scale = computed(() => {
     const { w, h } = this.available();
     if (w <= 0) {
       return 1;
     }
-    const byWidth = w / this.logicalWidth();
+    const lw = this.logicalWidth();
+    if (this.simulated() && this.state.zoomReflow()) {
+      return Math.min(1, w / lw);
+    }
     const fixed = this.fixedHeight();
+    const byWidth = w / lw;
     const byHeight = fixed > 0 && h > 0 ? h / fixed : Infinity;
-    return Math.min(1, byWidth, byHeight);
+    return Math.min(byWidth, byHeight);
   });
 
   protected readonly logicalHeight = computed(() => {
@@ -110,7 +114,10 @@ export class SiteFrame {
       return fixed;
     }
     const h = this.available().h;
-    return h > 0 ? Math.max(360, Math.floor(h / this.scale())) : 640;
+    if (h <= 0) {
+      return 810;
+    }
+    return Math.min(1400, Math.max(360, Math.floor(h / this.scale())));
   });
 
   protected readonly sizeLabel = computed(() => {
@@ -216,7 +223,7 @@ export class SiteFrame {
       }
       this.resizeTimer = setTimeout(() => {
         this.remote.resize(w, h);
-      }, 120);
+      }, 50);
     });
 
     // Animate the local tremor cursor overlay smoothly at 60fps in remote mode.
@@ -412,8 +419,11 @@ export class SiteFrame {
     if (rect.width <= 0 || rect.height <= 0) {
       return { x: 0, y: 0 };
     }
-    const x = Math.max(0, Math.min(canvas.width - 1, ((e.clientX - rect.left) / rect.width) * canvas.width));
-    const y = Math.max(0, Math.min(canvas.height - 1, ((e.clientY - rect.top) / rect.height) * canvas.height));
+    const rs = this.remote.remoteState();
+    const targetW = rs && rs.width > 0 ? rs.width : canvas.width;
+    const targetH = rs && rs.height > 0 ? rs.height : canvas.height;
+    const x = Math.max(0, Math.min(targetW - 1, ((e.clientX - rect.left) / rect.width) * targetW));
+    const y = Math.max(0, Math.min(targetH - 1, ((e.clientY - rect.top) / rect.height) * targetH));
     return { x, y };
   }
 

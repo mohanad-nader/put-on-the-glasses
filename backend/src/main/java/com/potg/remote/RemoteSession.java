@@ -44,7 +44,6 @@ public class RemoteSession implements AutoCloseable {
     private static final String AUDIO_CAPTURE_SCRIPT = """
             (async function () {
               if (window !== window.top || window.__potgAudioInit) return;
-              window.__potgAudioInit = true;
               if (typeof window.__potgAudio !== 'function' || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return;
               const sendChunk = window.__potgAudio;
               try {
@@ -61,6 +60,7 @@ public class RemoteSession implements AutoCloseable {
                 stream.getVideoTracks().forEach(function (t) { t.stop(); });
                 const audioTracks = stream.getAudioTracks();
                 if (!audioTracks.length) return;
+                window.__potgAudioInit = true;
                 const ctx = new (window.AudioContext || window.webkitAudioContext)();
                 if (ctx.state === 'suspended') {
                   await ctx.resume().catch(function () {});
@@ -434,7 +434,16 @@ public class RemoteSession implements AutoCloseable {
                     cdp.send(active.cdpSessionId, "Input.insertText", Map.of("text", text));
                 }
             }
-            case "audio" -> this.audioEnabled = msg.path("enabled").asBoolean(true);
+            case "audio" -> {
+                boolean enabled = msg.path("enabled").asBoolean(true);
+                this.audioEnabled = enabled;
+                if (enabled) {
+                    TabState active = activeTab();
+                    if (active != null) {
+                        cdpOps.execute(() -> ensureAudioCapture(active));
+                    }
+                }
+            }
             default -> {
                 // ignore unknown commands
             }
@@ -610,6 +619,29 @@ public class RemoteSession implements AutoCloseable {
         return tab;
     }
 
+    private void ensureAudioCapture(TabState tab) {
+        if (closed.get() || tab == null) {
+            return;
+        }
+        cdp.send(tab.cdpSessionId, "Page.getFrameTree", Map.of()).thenAccept(tree -> {
+            String frameId = tree.path("frameTree").path("frame").path("id").asString("");
+            if (frameId.isEmpty()) {
+                return;
+            }
+            cdp.send(tab.cdpSessionId, "Page.createIsolatedWorld", Map.of(
+                    "frameId", frameId,
+                    "worldName", AUDIO_WORLD,
+                    "grantUniveralAccess", true)).thenAccept(world -> {
+                int ctxId = world.path("executionContextId").asInt(0);
+                if (ctxId > 0) {
+                    cdp.send(tab.cdpSessionId, "Runtime.evaluate", Map.of(
+                            "expression", AUDIO_CAPTURE_SCRIPT,
+                            "contextId", ctxId));
+                }
+            });
+        });
+    }
+
     private void applyViewport(TabState tab) {
         boolean mobile = width <= 480;
         Map<String, Object> metrics = new LinkedHashMap<>();
@@ -617,8 +649,8 @@ public class RemoteSession implements AutoCloseable {
         metrics.put("height", height);
         metrics.put("deviceScaleFactor", 1);
         metrics.put("mobile", mobile);
-        metrics.put("screenWidth", mobile ? width : Math.max(1920, width));
-        metrics.put("screenHeight", mobile ? height : Math.max(1080, height));
+        metrics.put("screenWidth", width);
+        metrics.put("screenHeight", height);
         cdp.send(tab.cdpSessionId, "Emulation.setDeviceMetricsOverride", metrics);
     }
 

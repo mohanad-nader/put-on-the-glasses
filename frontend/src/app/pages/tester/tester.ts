@@ -17,7 +17,7 @@ import { RemoteBrowserService } from '../../services/remote-browser';
 })
 export class Tester {
   protected readonly state = inject(SimulationStateService);
-  private readonly remote = inject(RemoteBrowserService);
+  protected readonly remote = inject(RemoteBrowserService);
   protected readonly bridge = inject(FrameBridgeService);
   private readonly router = inject(Router);
 
@@ -38,6 +38,27 @@ export class Tester {
   protected onSiteChosen(): void {
     this.bridge.resetEvaluation();
     this.router.navigate([], { queryParams: { url: this.state.url() }, replaceUrl: true });
+  }
+
+  protected toggleProxy(): void {
+    this.state.toggleProxy();
+    if (this.state.viewerMode() === 'remote') {
+      this.remote.unlockAudio();
+    }
+  }
+
+  protected onSoundClick(): void {
+    if (this.remote.audioNeedsGesture() && this.remote.audioEnabled()) {
+      this.remote.unlockAudio();
+    } else {
+      this.remote.toggleAudio();
+    }
+  }
+
+  protected onTesterPointerDown(): void {
+    if (this.state.viewerMode() === 'remote' && this.remote.audioEnabled()) {
+      this.remote.unlockAudio();
+    }
   }
 
   protected resetAll(): void {

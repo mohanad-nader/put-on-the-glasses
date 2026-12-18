@@ -49,6 +49,7 @@ header .wrap {
 }
 header.wide .wrap {
   max-width: none;
+  height: 58px;
   padding: 0 20px;
 }
 nav ul {

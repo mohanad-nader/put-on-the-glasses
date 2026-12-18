@@ -108,15 +108,6 @@ describe('SiteFrame (remote browser mode)', () => {
     expect(root.querySelector('.rtab-close')).not.toBeNull();
   });
 
-  it('exposes a sound mute toggle button in the remote toolbar', async () => {
-    const btn = Array.from(root.querySelectorAll<HTMLButtonElement>('.rbar button')).find((b) =>
-      b.textContent?.includes('Sound:'),
-    );
-    expect(btn).toBeTruthy();
-    btn!.click();
-    expect(remote.toggleAudio).toHaveBeenCalled();
-  });
-
   it('does not show extra try-remote or try-proxy buttons below the canvas', () => {
     expect(root.querySelector('.hint button')).toBeNull();
   });

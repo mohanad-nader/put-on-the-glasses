@@ -1,48 +1,14 @@
-<p class="flabel">{{ host() }}, {{ sizeLabel() }}</p>
+<div class="fmeta">
+  <p class="flabel">{{ host() }}, {{ sizeLabel() }}</p>
+  @if (isRemote() && simulated()) {
+    <span class="rstatus" [class.live]="remote.connectionStatus() === 'connected'" role="status">
+      {{ remoteStatusLabel() }}
+    </span>
+  }
+</div>
 
 @if (isRemote()) {
   @if (simulated()) {
-    <div class="rbar" role="toolbar" aria-label="Remote browser controls">
-      <div class="rnav">
-        <button
-          class="ghost sm"
-          type="button"
-          (click)="remote.goBack()"
-          [disabled]="!remote.remoteState()?.canGoBack"
-          aria-label="Back"
-        >
-          Back
-        </button>
-        <button
-          class="ghost sm"
-          type="button"
-          (click)="remote.goForward()"
-          [disabled]="!remote.remoteState()?.canGoForward"
-          aria-label="Forward"
-        >
-          Forward
-        </button>
-        <button class="ghost sm" type="button" (click)="remote.reload()">Reload</button>
-        @if (remote.audioNeedsGesture() && remote.audioEnabled()) {
-          <button class="ghost sm sound-prompt" type="button" (click)="remote.unlockAudio()">
-            Enable sound
-          </button>
-        } @else {
-          <button
-            class="ghost sm"
-            type="button"
-            [attr.aria-pressed]="remote.audioEnabled()"
-            (click)="remote.toggleAudio()"
-          >
-            {{ remote.audioEnabled() ? 'Sound: On' : 'Sound: Muted' }}
-          </button>
-        }
-      </div>
-      <span class="rstatus" [class.live]="remote.connectionStatus() === 'connected'" role="status">
-        {{ remoteStatusLabel() }}
-      </span>
-    </div>
-
     @if ((remote.remoteState()?.tabs?.length ?? 0) > 1) {
       <div class="rtabs" role="tablist" aria-label="Remote browser tabs and login popups">
         @for (t of remote.remoteState()!.tabs; track t.id) {
@@ -144,7 +110,7 @@
       class="artboard"
       [style.width.px]="logicalWidth()"
       [style.height.px]="logicalHeight()"
-      [style.transform]="'scale(' + scale() + ')'"
+      [style.transform]="scale() === 1 ? null : 'scale(' + scale() + ')'"
     >
       @if (isRemote()) {
         <canvas

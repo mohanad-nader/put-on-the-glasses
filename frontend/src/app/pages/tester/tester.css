@@ -22,12 +22,47 @@
 .ftop {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
   background: var(--pine);
   color: var(--paper);
   padding: 10px 16px;
   font-size: 0.92rem;
+}
+.rnav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.circle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(248, 250, 245, 0.35);
+  background: rgba(248, 250, 245, 0.14);
+  color: var(--paper);
+  cursor: pointer;
+  flex: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.circle-btn:hover:not(:disabled) {
+  background: rgba(248, 250, 245, 0.26);
+  border-color: rgba(248, 250, 245, 0.65);
+}
+.circle-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+.circle-btn.muted {
+  opacity: 0.72;
+}
+.circle-btn.sound-prompt {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(240, 171, 42, 0.35);
 }
 .url {
   flex: 1;
@@ -88,7 +123,7 @@
   padding-bottom: 12px;
 }
 .canvas {
-  padding: 18px 22px 20px;
+  padding: 10px 12px 12px;
   background: #e6eee8 radial-gradient(#b3c4ba 1.3px, transparent 1.4px) 0 0 / 22px 22px;
 }
 .pair {
