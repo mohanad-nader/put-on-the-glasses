@@ -164,6 +164,9 @@ public class RemoteBrowserManager {
                 cmd.add("--disable-blink-features=AutomationControlled,GetDisplayMediaRequiresUserActivation");
                 cmd.add("--autoplay-policy=no-user-gesture-required");
                 cmd.add("--window-size=1280,900");
+                // Match the headless virtual display to the 1280x800 remote canvas so native
+                // requestFullscreen() does not shrink to Chromium's default 800x600 virtual screen.
+                cmd.add("--screen-info={1280x800}");
                 if (props.noSandbox() || Files.exists(Path.of("/.dockerenv"))) {
                     cmd.add("--no-sandbox");
                     cmd.add("--disable-setuid-sandbox");

@@ -41,6 +41,135 @@ public class RemoteSession implements AutoCloseable {
     private static final int HOST_CACHE_LIMIT = 1000;
     private static final String AUDIO_WORLD = "__potg_iso";
     private static final byte[] AUDIO_MAGIC = new byte[] { 'P', 'O', 'T', 'A' };
+    private static final String FULLSCREEN_GUARD_SCRIPT = """
+            (function () {
+              if (window.__potgFsGuard) return;
+              window.__potgFsGuard = true;
+              var fallbackActive = false;
+              var fsEl = null;
+              var prevStyle = '';
+              var styleTag = null;
+              var origReq = Element.prototype.requestFullscreen;
+              var origWebkitReq = Element.prototype.webkitRequestFullscreen;
+              var origExit = Document.prototype.exitFullscreen;
+              var origWebkitExit = Document.prototype.webkitExitFullscreen;
+              var nativeFsDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'fullscreenElement');
+              var nativeWebkitDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'webkitFullscreenElement');
+
+              function dispatchFsEvents(target) {
+                try {
+                  (target || document).dispatchEvent(new Event('fullscreenchange', { bubbles: true }));
+                  (target || document).dispatchEvent(new Event('webkitfullscreenchange', { bubbles: true }));
+                  window.dispatchEvent(new Event('resize'));
+                } catch (e) {}
+              }
+
+              function ensureStyle() {
+                if (styleTag && styleTag.isConnected) return;
+                styleTag = document.createElement('style');
+                styleTag.id = 'potg-viewport-fs-style';
+                styleTag.textContent =
+                  '[data-potg-fs="1"] { position: fixed !important; inset: 0 !important; ' +
+                  'width: 100vw !important; height: 100vh !important; max-width: none !important; ' +
+                  'max-height: none !important; margin: 0 !important; z-index: 2147483647 !important; ' +
+                  'background: #000 !important; }';
+                (document.head || document.documentElement).appendChild(styleTag);
+              }
+
+              function enterFallback(el, silent) {
+                if (!el) return Promise.resolve();
+                if (fsEl && fsEl !== el) exitFallback(true);
+                ensureStyle();
+                fsEl = el;
+                prevStyle = el.getAttribute('style') || '';
+                el.setAttribute('data-potg-fs', '1');
+                fallbackActive = true;
+                if (!silent) dispatchFsEvents(el);
+                return Promise.resolve();
+              }
+
+              function exitFallback(silent) {
+                if (!fallbackActive) return Promise.resolve();
+                var prev = fsEl;
+                fallbackActive = false;
+                fsEl = null;
+                if (prev) {
+                  prev.removeAttribute('data-potg-fs');
+                  if (prevStyle) prev.setAttribute('style', prevStyle);
+                }
+                if (styleTag) {
+                  styleTag.remove();
+                  styleTag = null;
+                }
+                if (!silent) dispatchFsEvents(prev || document);
+                return Promise.resolve();
+              }
+
+              Object.defineProperty(Document.prototype, 'fullscreenElement', {
+                configurable: true,
+                get: function () {
+                  if (fallbackActive && fsEl && fsEl.isConnected) return fsEl;
+                  return nativeFsDesc && nativeFsDesc.get ? nativeFsDesc.get.call(this) : null;
+                }
+              });
+              if (nativeWebkitDesc) {
+                Object.defineProperty(Document.prototype, 'webkitFullscreenElement', {
+                  configurable: true,
+                  get: function () {
+                    if (fallbackActive && fsEl && fsEl.isConnected) return fsEl;
+                    return nativeWebkitDesc.get ? nativeWebkitDesc.get.call(this) : null;
+                  }
+                });
+              }
+
+              if (origReq) {
+                Element.prototype.requestFullscreen = function (opts) {
+                  if (window.__potgViewportFsOnly) {
+                    return enterFallback(this, false);
+                  }
+                  return origReq.call(this, opts);
+                };
+              }
+              if (origWebkitReq) {
+                Element.prototype.webkitRequestFullscreen = function (opts) {
+                  if (window.__potgViewportFsOnly) {
+                    return enterFallback(this, false);
+                  }
+                  return origWebkitReq.call(this, opts);
+                };
+              }
+              if (origExit) {
+                Document.prototype.exitFullscreen = function () {
+                  if (fallbackActive) return exitFallback(false);
+                  return origExit.call(this);
+                };
+              }
+              if (origWebkitExit) {
+                Document.prototype.webkitExitFullscreen = function () {
+                  if (fallbackActive) return exitFallback(false);
+                  return origWebkitExit.call(this);
+                };
+              }
+              document.addEventListener('keydown', function (e) {
+                if (fallbackActive && e.key === 'Escape') {
+                  exitFallback(false);
+                }
+              }, true);
+
+              window.__potgRecoverMismatchedFullscreen = function () {
+                window.__potgViewportFsOnly = true;
+                var cur = nativeFsDesc && nativeFsDesc.get ? nativeFsDesc.get.call(document) : null;
+                if (!cur) return false;
+                enterFallback(cur, true);
+                if (origExit) {
+                  origExit.call(document).catch(function () {}).finally(function () {
+                    dispatchFsEvents(cur);
+                  });
+                }
+                return true;
+              };
+            })();
+            """;
     private static final String AUDIO_CAPTURE_SCRIPT = """
             (async function () {
               if (window !== window.top || window.__potgAudioInit) return;
@@ -186,6 +315,9 @@ public class RemoteSession implements AutoCloseable {
     private volatile String lastTabInfoJson;
     private volatile boolean audioEnabled = true;
     private volatile long lastUsedMs = System.currentTimeMillis();
+    private volatile long lastResizeMs = 0L;
+    private volatile long lastFsRecoverMs = 0L;
+    private volatile boolean mismatchedFullscreenDetected = false;
     private volatile ScheduledFuture<?> fallbackShotTask;
 
     public RemoteSession(
@@ -495,12 +627,14 @@ public class RemoteSession implements AutoCloseable {
         }
         this.width = nextW;
         this.height = nextH;
+        this.lastResizeMs = System.currentTimeMillis();
         TabState active = activeTab();
         if (active == null) {
             return;
         }
         cdpOps.execute(() -> {
             applyViewport(active);
+            updateFullscreenModeFlag(active);
             if (!clients.isEmpty()) {
                 stopScreencast(active);
                 ensureScreencastStarted(active);
@@ -603,6 +737,7 @@ public class RemoteSession implements AutoCloseable {
                             Map.of("urlPattern", "https://*", "requestStage", "Request")))).join();
         }
         cdp.send(cdpSessionId, "Runtime.addBinding", Map.of("name", "__potgReport")).join();
+        cdp.send(cdpSessionId, "Page.addScriptToEvaluateOnNewDocument", Map.of("source", FULLSCREEN_GUARD_SCRIPT)).join();
         cdp.send(cdpSessionId, "Page.addScriptToEvaluateOnNewDocument", Map.of("source", scripts.forRemote())).join();
         cdp.send(cdpSessionId, "Runtime.addBinding", Map.of(
                 "name", "__potgAudio",
@@ -652,6 +787,16 @@ public class RemoteSession implements AutoCloseable {
         metrics.put("screenWidth", width);
         metrics.put("screenHeight", height);
         cdp.send(tab.cdpSessionId, "Emulation.setDeviceMetricsOverride", metrics);
+        updateFullscreenModeFlag(tab);
+    }
+
+    private void updateFullscreenModeFlag(TabState tab) {
+        if (closed.get() || tab == null) {
+            return;
+        }
+        boolean viewportFsOnly = mismatchedFullscreenDetected || (width != 1280 || height != 800);
+        cdp.send(tab.cdpSessionId, "Runtime.evaluate", Map.of(
+                "expression", "window.__potgViewportFsOnly = " + viewportFsOnly + ";"));
     }
 
     private void ensureScreencastStarted(TabState tab) {
@@ -938,8 +1083,24 @@ public class RemoteSession implements AutoCloseable {
             case "Page.screencastFrame" -> {
                 int frameSid = params.path("sessionId").asInt(-1);
                 String b64 = params.path("data").asString("");
+                JsonNode meta = params.path("metadata");
+                int dw = meta.path("deviceWidth").asInt(0);
+                int dh = meta.path("deviceHeight").asInt(0);
                 if (frameSid >= 0) {
                     cdp.send(tab.cdpSessionId, "Page.screencastFrameAck", Map.of("sessionId", frameSid));
+                }
+                if (dw > 0 && dh > 0 && (dw != width || dh != height) && tab.targetId.equals(activeTabId)) {
+                    long now = System.currentTimeMillis();
+                    if (now - lastResizeMs > 400 && now - lastFsRecoverMs > 600) {
+                        lastFsRecoverMs = now;
+                        mismatchedFullscreenDetected = true;
+                        cdpOps.execute(() -> {
+                            cdp.send(tab.cdpSessionId, "Runtime.evaluate", Map.of(
+                                    "expression",
+                                    "window.__potgRecoverMismatchedFullscreen && window.__potgRecoverMismatchedFullscreen()"));
+                            applyViewport(tab);
+                        });
+                    }
                 }
                 if (!b64.isEmpty() && tab.targetId.equals(activeTabId)) {
                     byte[] jpeg = Base64.getDecoder().decode(b64);
