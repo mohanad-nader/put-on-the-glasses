@@ -40,6 +40,11 @@ export class Tester {
     this.router.navigate([], { queryParams: { url: this.state.url() }, replaceUrl: true });
   }
 
+  protected resetAll(): void {
+    this.state.reset();
+    this.bridge.resetEvaluation();
+  }
+
   protected changeSite(): void {
     this.remote.resetSession();
     this.bridge.resetEvaluation();

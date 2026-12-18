@@ -1,5 +1,7 @@
-import { Component, ElementRef, viewChild } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, ElementRef, inject, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { SvgDefs } from './components/svg-defs/svg-defs';
 
 @Component({
@@ -9,6 +11,17 @@ import { SvgDefs } from './components/svg-defs/svg-defs';
   templateUrl: './app.html',
 })
 export class App {
+  private readonly router = inject(Router);
+
+  // The tester page is wider, so the header uses the same width there
+  protected readonly onTester = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map(() => this.router.url.startsWith('/tester')),
+    ),
+    { initialValue: this.router.url.startsWith('/tester') },
+  );
+
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
   /**

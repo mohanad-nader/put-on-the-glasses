@@ -47,6 +47,10 @@ header .wrap {
   transform: rotate(-15deg);
   color: var(--pine);
 }
+header.wide .wrap {
+  max-width: none;
+  padding: 0 20px;
+}
 nav ul {
   display: flex;
   gap: 6px;

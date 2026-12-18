@@ -30,7 +30,7 @@
             {{ bridge.evalStatus() === 'running' ? 'Checking…' : report() ? 'Evaluate again' : 'Evaluate' }}
           </button>
           <button class="ghost" type="button" (click)="changeSite()">Change site</button>
-          <button class="ghost" type="button" (click)="state.reset()" [disabled]="!state.hasActiveMode() && state.viewerMode() === 'wrapper'">
+          <button class="ghost" type="button" (click)="resetAll()" [disabled]="!state.hasActiveMode() && state.viewerMode() === 'wrapper' && bridge.evalStatus() === 'idle'">
             Reset
           </button>
         </div>
@@ -49,7 +49,9 @@
 
       <div class="fig side">
         <div class="ftop"><b>Simulations</b></div>
-        <app-simulation-panel />
+        <div class="side-body">
+          <app-simulation-panel />
+        </div>
       </div>
     </div>
 

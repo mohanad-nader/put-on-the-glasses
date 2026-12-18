@@ -2,7 +2,7 @@
 
 <a class="skip" href="/" (click)="skipToMain($event)">Skip to main content</a>
 
-<header>
+<header [class.wide]="onTester()">
   <div class="wrap">
     <a class="brand" routerLink="/">
       <span class="badge">

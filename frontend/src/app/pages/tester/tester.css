@@ -1,12 +1,12 @@
 :host .wrap {
-  max-width: 1760px;
+  max-width: none;
   padding: 0 20px 24px;
 }
 .windows {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
   margin-top: 4px;
 }
 .fig {
@@ -76,13 +76,16 @@
 .proxy-btn.on:hover {
   background: #23663e;
 }
-.side {
-  position: sticky;
-  top: 16px;
-  max-height: calc(100dvh - 32px);
+/* The panel never sets the height, it fills the box and scrolls inside it. */
+.side-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .side app-simulation-panel {
-  flex: 1 1 auto;
+  position: absolute;
+  inset: 0;
+  padding-bottom: 12px;
 }
 .canvas {
   padding: 18px 22px 20px;
@@ -120,9 +123,9 @@
   .windows {
     grid-template-columns: 1fr;
   }
-  .side {
-    position: static;
-    max-height: 520px;
+  .side-body {
+    height: 520px;
+    flex: none;
   }
 }
 
