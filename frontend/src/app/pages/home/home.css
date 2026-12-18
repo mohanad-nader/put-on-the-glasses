@@ -5,7 +5,8 @@
   min-height: calc(100dvh - 86px);
   display: flex;
   align-items: center;
-  padding: 40px 0 90px;
+  /* Extra space at the bottom pushes the content up */
+  padding: 20px 0 clamp(100px, 20vh, 220px);
 }
 .hero .wrap {
   width: 100%;
@@ -31,7 +32,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 64px;
-  margin-top: 34px;
+  margin-top: 24px;
 }
 app-url-form {
   display: block;
