@@ -49,5 +49,7 @@ export class Tester {
 
   protected evaluate(): void {
     this.bridge.evaluate();
+    // Bring the results into view once they have rendered.
+    setTimeout(() => document.getElementById('evaluation')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   }
 }

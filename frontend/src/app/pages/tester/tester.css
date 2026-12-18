@@ -1,4 +1,18 @@
+:host .wrap {
+  max-width: 1760px;
+  padding: 0 20px 24px;
+}
+.windows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
+  align-items: start;
+  margin-top: 4px;
+}
 .fig {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   border: 2px solid var(--pine);
   border-radius: 22px 22px 22px 8px;
   overflow: hidden;
@@ -25,6 +39,27 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.eval-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 0.9rem var(--body);
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--pine);
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--gold) inset;
+}
+.eval-btn:hover:not(:disabled) {
+  background: #fff;
+}
+.eval-btn:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
 .proxy-btn {
   background: rgba(248, 250, 245, 0.14);
   color: var(--paper);
@@ -41,25 +76,19 @@
 .proxy-btn.on:hover {
   background: #23663e;
 }
-.fbody {
-  display: grid;
-  grid-template-columns: 1fr 340px;
-  height: max(560px, calc(100dvh - 230px));
+.side {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100dvh - 32px);
+}
+.side app-simulation-panel {
+  flex: 1 1 auto;
 }
 .canvas {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: auto;
-  padding: 24px 28px;
+  padding: 18px 22px 20px;
   background: #e6eee8 radial-gradient(#b3c4ba 1.3px, transparent 1.4px) 0 0 / 22px 22px;
 }
-.canvas app-site-frame {
-  flex: 1;
-}
 .pair {
-  flex: 1;
-  min-height: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
@@ -67,38 +96,45 @@
 .pair app-site-frame {
   min-width: 0;
 }
-.empty {
-  max-width: 560px;
-  margin: auto;
-  display: grid;
-  gap: 18px;
+.landing {
+  max-width: 620px;
+  margin: 0 auto;
+  min-height: calc(100dvh - 190px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
 }
-.empty h2 {
-  font-size: 1.8rem;
+.landing h2 {
+  font-size: clamp(2rem, 4.5vw, 3rem);
+}
+.landing .lead {
+  color: var(--muted);
+  font-size: 1.15rem;
+}
+.landing app-url-form {
+  display: block;
+  margin-top: 10px;
 }
 @media (max-width: 900px) {
-  .fbody {
+  .windows {
     grid-template-columns: 1fr;
-    height: auto;
   }
-  .canvas {
-    height: 70vh;
-    min-height: 420px;
+  .side {
+    position: static;
+    max-height: 520px;
   }
 }
 
 .evaluation {
-  margin: 32px 0 48px;
+  margin: 36px 0 56px;
+  scroll-margin-top: 16px;
   display: grid;
   gap: 14px;
   justify-items: start;
 }
 .evaluation h2 {
   font-size: 1.8rem;
-}
-.evaluation .lead {
-  max-width: 62ch;
-  color: var(--muted);
 }
 .evaluation app-evaluation-report {
   justify-self: stretch;

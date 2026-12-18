@@ -1,30 +1,41 @@
 <section class="wrap" aria-labelledby="tester-h">
   <h1 id="tester-h" class="sr">Tester</h1>
 
-  <div class="fig">
-    <div class="ftop">
-      <b>Tester</b>
-      <span class="url" [title]="(state.viewerMode() !== 'wrapper' ? state.currentUrl() : '') || state.url()">{{ (state.viewerMode() !== 'wrapper' ? state.currentUrl() : '') || state.url() || 'No site loaded' }}</span>
-      <button
-        class="ghost proxy-btn"
-        [class.on]="state.viewerMode() !== 'wrapper'"
-        type="button"
-        [attr.aria-pressed]="state.viewerMode() !== 'wrapper'"
-        (click)="state.toggleProxy()"
-      >
-        {{ state.viewerMode() !== 'wrapper' ? 'Proxy: On' : 'Proxy: Off' }}
-      </button>
-      @if (state.url()) {
-        <button class="ghost" type="button" (click)="changeSite()">Change site</button>
-      }
-      <button class="ghost" type="button" (click)="state.reset()" [disabled]="!state.hasActiveMode() && state.viewerMode() === 'wrapper'">
-        Reset
-      </button>
-    </div>
+  @if (state.url()) {
+    <div class="windows">
+      <div class="fig viewer">
+        <div class="ftop">
+          <b>Tester</b>
+          <span class="url" [title]="(state.viewerMode() !== 'wrapper' ? state.currentUrl() : '') || state.url()">{{ (state.viewerMode() !== 'wrapper' ? state.currentUrl() : '') || state.url() }}</span>
+          <button
+            class="ghost proxy-btn"
+            [class.on]="state.viewerMode() !== 'wrapper'"
+            type="button"
+            [attr.aria-pressed]="state.viewerMode() !== 'wrapper'"
+            (click)="state.toggleProxy()"
+          >
+            {{ state.viewerMode() !== 'wrapper' ? 'Proxy: On' : 'Proxy: Off' }}
+          </button>
+          <button
+            class="eval-btn"
+            type="button"
+            (click)="evaluate()"
+            [disabled]="bridge.evalStatus() === 'running'"
+            title="Runs axe-core and a few extra checks on the loaded page and scores it from 0 to 100"
+          >
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
+              <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2" />
+              <path d="M6 10.4l2.8 2.8L14 7.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            {{ bridge.evalStatus() === 'running' ? 'Checking…' : report() ? 'Evaluate again' : 'Evaluate' }}
+          </button>
+          <button class="ghost" type="button" (click)="changeSite()">Change site</button>
+          <button class="ghost" type="button" (click)="state.reset()" [disabled]="!state.hasActiveMode() && state.viewerMode() === 'wrapper'">
+            Reset
+          </button>
+        </div>
 
-    <div class="fbody">
-      <div class="canvas" role="region" aria-label="Canvas with the site frame">
-        @if (state.url()) {
+        <div class="canvas" role="region" aria-label="Canvas with the site frame">
           @if (state.sideBySide()) {
             <div class="pair">
               <app-site-frame [simulated]="false" />
@@ -33,47 +44,41 @@
           } @else {
             <app-site-frame />
           }
-        } @else {
-          <div class="empty">
-            <h2>Which site do you want to test?</h2>
-            <app-url-form
-              inputId="tester-url"
-              buttonText="Load site"
-              (submitted)="onSiteChosen()"
-            />
-          </div>
-        }
+        </div>
       </div>
-      <app-simulation-panel />
+
+      <div class="fig side">
+        <div class="ftop"><b>Simulations</b></div>
+        <app-simulation-panel />
+      </div>
     </div>
-  </div>
 
-  @if (state.url()) {
-    <section class="evaluation" aria-labelledby="eval-h">
-      <h2 id="eval-h">Evaluate this page</h2>
-      <p class="lead">
-        Runs axe-core and a few extra checks on the page that is loaded and gives it a score from 0 to 100.
-        The page is opened through the proxy for this.
-      </p>
-      <button class="btn" type="button" (click)="evaluate()" [disabled]="bridge.evalStatus() === 'running'">
-        {{ report() ? 'Evaluate again' : 'Evaluate page' }}
-      </button>
+    @if (bridge.evalStatus() !== 'idle' || report()) {
+      <section class="evaluation" id="evaluation" aria-labelledby="eval-h">
+        <h2 id="eval-h">Evaluation</h2>
 
-      @switch (bridge.evalStatus()) {
-        @case ('running') {
-          <p class="eval-status" role="status">Checking the page. This can take a few seconds.</p>
+        @switch (bridge.evalStatus()) {
+          @case ('running') {
+            <p class="eval-status" role="status">Checking the page. This can take a few seconds.</p>
+          }
+          @case ('error') {
+            <p class="eval-status error" role="alert">
+              <strong>The page could not be evaluated.</strong> {{ bridge.evalError() }}
+            </p>
+          }
         }
-        @case ('error') {
-          <p class="eval-status error" role="alert">
-            <strong>The page could not be evaluated.</strong> {{ bridge.evalError() }}
-          </p>
-        }
-      }
 
-      @if (report(); as r) {
-        <app-evaluation-report [report]="r" />
-      }
-    </section>
+        @if (report(); as r) {
+          <app-evaluation-report [report]="r" />
+        }
+      </section>
+    }
+  } @else {
+    <div class="landing">
+      <h2>Which site do you want to test?</h2>
+      <p class="lead">Paste a link and we'll load it so you can try it with different impairments.</p>
+      <app-url-form inputId="tester-url" buttonText="Load site" (submitted)="onSiteChosen()" />
+    </div>
   }
 
   <p class="sr" role="status">Simulating: {{ state.activeSummary() }}</p>

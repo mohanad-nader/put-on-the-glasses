@@ -1,12 +1,10 @@
 :host {
   display: block;
   min-height: 0;
+  overflow: auto;
 }
 .props {
-  height: 100%;
-  overflow: auto;
   padding: 4px 18px 18px;
-  border-left: 2px solid var(--line);
 }
 details {
   padding: 14px 0;
@@ -182,8 +180,6 @@ summary {
 }
 @media (max-width: 900px) {
   .props {
-    border-left: 0;
-    border-top: 2px solid var(--line);
     max-height: 440px;
   }
 }

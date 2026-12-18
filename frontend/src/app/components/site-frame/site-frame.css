@@ -1,8 +1,7 @@
 :host {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  min-height: 0;
+  min-width: 0;
 }
 .flabel {
   margin: 0 0 8px;
@@ -104,8 +103,9 @@
   flex-wrap: wrap;
 }
 .measure {
-  flex: 1;
-  min-height: 0;
+  flex: none;
+  /* Definite height so the frame can fit both ways; follows the screen height. */
+  height: clamp(420px, calc(100dvh - 270px), 900px);
 }
 .stage {
   position: relative;

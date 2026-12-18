@@ -1,13 +1,20 @@
 .hero {
   position: relative;
   overflow: hidden;
-  padding: 40px 0 72px;
+  /* One screen, no page scroll: viewport minus the 86px header. */
+  height: calc(100dvh - 86px);
+  min-height: 560px;
+  display: flex;
+  align-items: center;
+}
+.hero .wrap {
+  width: 100%;
 }
 .wrap {
   position: relative;
 }
 .copy {
-  max-width: 600px;
+  max-width: none;
 }
 h1 {
   font-size: clamp(2.5rem, 5.4vw, 4.4rem);
@@ -20,25 +27,34 @@ h1 {
   font-size: 1.2rem;
   color: var(--muted);
 }
+.action {
+  display: flex;
+  align-items: center;
+  gap: 64px;
+  margin-top: 34px;
+}
 app-url-form {
   display: block;
-  margin-top: 34px;
+  flex: 0 1 580px;
+  min-width: 0;
 }
 .facts {
-  display: flex;
-  gap: 28px;
-  margin-top: 34px;
-  flex-wrap: wrap;
+  position: relative;
+  z-index: 4;
+  display: grid;
+  gap: 16px;
+  padding-left: 28px;
+  border-left: 3px solid var(--gold);
 }
 .facts p {
-  max-width: 15ch;
+  max-width: 24ch;
   font-size: 0.95rem;
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--muted);
 }
 .facts b {
   display: block;
-  font: 800 1.9rem var(--head);
+  font: 800 1.7rem var(--head);
   color: var(--pine);
   letter-spacing: -0.02em;
 }
@@ -54,8 +70,18 @@ app-url-form {
   filter: drop-shadow(0 14px 18px rgba(20, 48, 43, 0.28));
 }
 @media (max-width: 900px) {
+  .hero {
+    height: auto;
+    min-height: calc(100dvh - 86px);
+  }
+  .action {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 28px;
+  }
   .hero .wrap {
     padding-top: 70px;
+    padding-bottom: 40px;
   }
   .bigglasses {
     width: 260px;

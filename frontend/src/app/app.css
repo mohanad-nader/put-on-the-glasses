@@ -15,11 +15,10 @@
   top: 12px;
 }
 header .wrap {
+  height: 86px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 20px;
-  padding-bottom: 20px;
 }
 .brand {
   display: flex;
@@ -69,13 +68,4 @@ nav a.current {
 }
 main:focus {
   outline: none;
-}
-footer {
-  background: var(--pine);
-  color: var(--paper);
-  padding: 32px 0;
-  margin-top: 56px;
-}
-footer p {
-  color: #cfdcd5;
 }

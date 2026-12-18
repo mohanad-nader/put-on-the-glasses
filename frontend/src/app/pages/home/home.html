@@ -7,16 +7,18 @@
         Paste a link, pick an impairment, and use the site like a person who lives with it, link by link and form by form.
       </p>
 
-      <app-url-form
-        inputId="home-url"
-        hint="Works with links, forms and menus, so you can finish a real task."
-        (submitted)="openTester()"
-      />
+      <div class="action">
+        <app-url-form
+          inputId="home-url"
+          hint="Works with links, forms and menus, so you can finish a real task."
+          (submitted)="openTester()"
+        />
 
-      <div class="facts">
-        <p><b>1.3 billion</b>people live with a significant disability</p>
-        <p><b>8%</b>of men have some form of color blindness</p>
-        <p><b>95.9%</b>of top home pages fail at least one WCAG check</p>
+        <div class="facts">
+          <p><b>1.3 billion</b>people live with a significant disability</p>
+          <p><b>8%</b>of men have some form of color blindness</p>
+          <p><b>95.9%</b>of top home pages fail at least one WCAG check</p>
+        </div>
       </div>
     </div>
   </div>

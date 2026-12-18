@@ -87,12 +87,28 @@ export class SiteFrame {
     this.simulated() && this.state.zoomReflow() ? REFLOW_FRAME_WIDTH : DESKTOP_FRAME_WIDTH
   );
 
+  /** Desktop frames keep a real 16:10 screen shape instead of stretching to the container. */
+  private readonly fixedHeight = computed(() =>
+    this.simulated() && this.state.zoomReflow() ? 0 : Math.round((this.logicalWidth() * 10) / 16)
+  );
+
+  /** "Fit width and height": shrinks to fit the viewer, never scales past 100%. */
   protected readonly scale = computed(() => {
-    const w = this.available().w;
-    return w > 0 ? Math.min(1, w / this.logicalWidth()) : 1;
+    const { w, h } = this.available();
+    if (w <= 0) {
+      return 1;
+    }
+    const byWidth = w / this.logicalWidth();
+    const fixed = this.fixedHeight();
+    const byHeight = fixed > 0 && h > 0 ? h / fixed : Infinity;
+    return Math.min(1, byWidth, byHeight);
   });
 
   protected readonly logicalHeight = computed(() => {
+    const fixed = this.fixedHeight();
+    if (fixed > 0) {
+      return fixed;
+    }
     const h = this.available().h;
     return h > 0 ? Math.max(360, Math.floor(h / this.scale())) : 640;
   });
