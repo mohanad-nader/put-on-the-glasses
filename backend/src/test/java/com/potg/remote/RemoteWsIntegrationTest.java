@@ -116,6 +116,35 @@ class RemoteWsIntegrationTest {
                 out.write(body);
             }
         });
+
+        site.createContext("/fullscreen", ex -> {
+            String html = """
+                <!doctype html>
+                <html><head><title>Fullscreen Video Test</title>
+                <style>
+                  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #fff; }
+                  #player { width: 640px; height: 360px; background: #101010; position: relative; }
+                  #player:fullscreen, #player[data-potg-fs="1"] { width: 100vw; height: 100vh; }
+                  #fs-btn { position: absolute; left: 20px; top: 20px; width: 120px; height: 40px; }
+                  #controls-bar {
+                    position: absolute; left: 0; right: 0; bottom: 0; height: 60px;
+                    background: rgb(0, 128, 255); color: #fff;
+                  }
+                </style></head>
+                <body>
+                  <div id="player">
+                    <button id="fs-btn" onclick="document.getElementById('player').requestFullscreen()">Fullscreen</button>
+                    <div id="controls-bar">Controls</div>
+                  </div>
+                </body></html>
+                """;
+            byte[] body = html.getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().add("Content-Type", "text/html; charset=utf-8");
+            ex.sendResponseHeaders(200, body.length);
+            try (OutputStream out = ex.getResponseBody()) {
+                out.write(body);
+            }
+        });
         site.start();
     }
 
@@ -276,6 +305,101 @@ class RemoteWsIntegrationTest {
             assertTrue(sampleRate >= 8000 && sampleRate <= 192000, "Valid sample rate expected");
             assertEquals(1, packet[8]);
             assertTrue(packet.length > 9);
+        } finally {
+            ws.sendClose(WebSocket.NORMAL_CLOSURE, "done").join();
+        }
+    }
+
+    @Test
+    void fullscreenPreservesFull1280x800ViewportIncludingBottomRightControls() throws Exception {
+        Assumptions.assumeTrue(manager.status().available(), "No local browser binary available");
+
+        List<byte[]> frames = new CopyOnWriteArrayList<>();
+        CompletableFuture<Void> gotLoaded = new CompletableFuture<>();
+        CompletableFuture<Void> gotInitialFrame = new CompletableFuture<>();
+
+        WebSocket ws = HttpClient.newHttpClient().newWebSocketBuilder()
+                .buildAsync(URI.create("ws://127.0.0.1:" + serverPort + "/api/remote/ws?w=1280&h=800"),
+                        new WebSocket.Listener() {
+                            private final StringBuilder textBuf = new StringBuilder();
+                            private final ByteArrayOutputStream binBuf = new ByteArrayOutputStream();
+
+                            @Override
+                            public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+                                textBuf.append(data);
+                                if (last) {
+                                    String raw = textBuf.toString();
+                                    textBuf.setLength(0);
+                                    try {
+                                        JsonNode n = JSON.readTree(raw);
+                                        if ("state".equals(n.path("type").asString(""))) {
+                                            JsonNode p = n.path("payload");
+                                            if (p.path("url").asString("").endsWith("/fullscreen")
+                                                    && !p.path("loading").asBoolean(true)) {
+                                                gotLoaded.complete(null);
+                                            }
+                                        }
+                                    } catch (Exception ignored) {
+                                    }
+                                }
+                                webSocket.request(1);
+                                return null;
+                            }
+
+                            @Override
+                            public CompletionStage<?> onBinary(WebSocket webSocket, ByteBuffer data, boolean last) {
+                                byte[] chunk = new byte[data.remaining()];
+                                data.get(chunk);
+                                binBuf.writeBytes(chunk);
+                                if (last) {
+                                    byte[] bytes = binBuf.toByteArray();
+                                    binBuf.reset();
+                                    if (bytes.length > 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8) {
+                                        frames.add(bytes);
+                                        gotInitialFrame.complete(null);
+                                    }
+                                }
+                                webSocket.request(1);
+                                return null;
+                            }
+                        })
+                .get(10, TimeUnit.SECONDS);
+
+        try {
+            ws.sendText("""
+                {"type":"open","url":"%s/fullscreen","width":1280,"height":800,"config":{"screenReader":false,"tabOrder":false,"noKeyboard":false,"tremor":{"on":false,"amp":8}}}
+                """.formatted(siteBase), true).join();
+
+            gotLoaded.get(20, TimeUnit.SECONDS);
+            gotInitialFrame.get(20, TimeUnit.SECONDS);
+            Thread.sleep(300);
+
+            // Click the Fullscreen button at (60, 40)
+            ws.sendText("{\"type\":\"mouse\",\"eventType\":\"mouseMoved\",\"x\":60,\"y\":40,\"button\":\"none\",\"clickCount\":0,\"modifiers\":0}", true).join();
+            ws.sendText("{\"type\":\"mouse\",\"eventType\":\"mousePressed\",\"x\":60,\"y\":40,\"button\":\"left\",\"clickCount\":1,\"modifiers\":0}", true).join();
+            ws.sendText("{\"type\":\"mouse\",\"eventType\":\"mouseReleased\",\"x\":60,\"y\":40,\"button\":\"left\",\"clickCount\":1,\"modifiers\":0}", true).join();
+
+            // Wait for fullscreen frame to render at full 1280x800 with bottom-right blue control bar visible
+            boolean matchedFullFrame = false;
+            long deadline = System.currentTimeMillis() + 8000;
+            while (System.currentTimeMillis() < deadline && !matchedFullFrame) {
+                Thread.sleep(250);
+                if (!frames.isEmpty()) {
+                    byte[] latest = frames.get(frames.size() - 1);
+                    java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(latest));
+                    if (img != null && img.getWidth() == 1280 && img.getHeight() == 800) {
+                        int brPixel = img.getRGB(1220, 770);
+                        int r = (brPixel >> 16) & 0xFF;
+                        int g = (brPixel >> 8) & 0xFF;
+                        int b = brPixel & 0xFF;
+                        // Expect blue controls bar rgb(0, 128, 255) at bottom-right (1220, 770)
+                        if (b > 200 && g > 80 && r < 50) {
+                            matchedFullFrame = true;
+                        }
+                    }
+                }
+            }
+            assertTrue(matchedFullFrame, "Fullscreen frame should be full 1280x800 with bottom-right controls unclipped");
         } finally {
             ws.sendClose(WebSocket.NORMAL_CLOSURE, "done").join();
         }

@@ -216,6 +216,28 @@ class RemoteSessionTest {
         assertEquals(1, sink.audioPackets.size());
     }
 
+    @Test
+    void recoversWhenScreencastMetadataDivergesFromViewportDuringFullscreen() throws Exception {
+        FakeCdp cdp = new FakeCdp();
+        RemoteSession s = startSession(cdp, true);
+        RecordingSink sink = new RecordingSink();
+        s.addClient(sink);
+        cdp.calls.clear();
+
+        byte[] jpeg = "fake-jpeg-bytes".getBytes(StandardCharsets.UTF_8);
+        String b64 = Base64.getEncoder().encodeToString(jpeg);
+        cdp.emit("cdp-tab-1", "Page.screencastFrame", JSON.valueToTree(Map.of(
+                "data", b64,
+                "sessionId", 77,
+                "metadata", Map.of("deviceWidth", 800, "deviceHeight", 600))));
+
+        Thread.sleep(100);
+        assertTrue(cdp.calls.stream().anyMatch(c -> "Runtime.evaluate".equals(c.method)
+                && String.valueOf(c.params.get("expression")).contains("__potgRecoverMismatchedFullscreen")));
+        assertTrue(cdp.calls.stream().anyMatch(c -> "Runtime.evaluate".equals(c.method)
+                && String.valueOf(c.params.get("expression")).contains("window.__potgViewportFsOnly = true")));
+    }
+
     private record RecordedCall(String sessionId, String method, Map<String, Object> params) {
     }
 
