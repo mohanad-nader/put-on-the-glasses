@@ -8,6 +8,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 28px;
   margin: 0 0 6px;
 }
 .flabel {
@@ -72,7 +73,7 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  margin: 0 0 10px;
+  margin: 10px 0 0;
   padding: 8px 12px;
   background: var(--paper);
   border-left: 4px solid var(--gold);
@@ -87,6 +88,8 @@
 .measure {
   flex: none;
   width: 100%;
+  min-width: 0;
+  overflow: hidden;
   height: clamp(420px, calc(100dvh - 185px), 860px);
 }
 .stage {

@@ -83,23 +83,25 @@ export class SiteFrame {
   protected readonly iframeFilter = computed(() => (this.useLens ? 'none' : this.filter()));
   protected readonly lensFilter = computed(() => (this.useLens ? this.filter() : 'none'));
 
+  private readonly isReflow = computed(() => this.state.zoomReflow() && (this.simulated() || this.isRemote()));
+
   protected readonly logicalWidth = computed(() =>
-    this.simulated() && this.state.zoomReflow() ? REFLOW_FRAME_WIDTH : DESKTOP_FRAME_WIDTH
+    this.isReflow() ? REFLOW_FRAME_WIDTH : DESKTOP_FRAME_WIDTH
   );
 
   /** Desktop frames keep a standard 16:10 (1280x800) ratio so websites render with extra vertical room. */
   private readonly fixedHeight = computed(() =>
-    this.simulated() && this.state.zoomReflow() ? 0 : Math.round((this.logicalWidth() * 10) / 16)
+    this.isReflow() ? 0 : Math.round((this.logicalWidth() * 10) / 16)
   );
 
-  /** Scales the frame to fit inside the viewer while preserving 16:9 desktop proportions. */
+  /** Scales the frame to fit inside the viewer while preserving 16:10 desktop proportions. */
   protected readonly scale = computed(() => {
     const { w, h } = this.available();
     if (w <= 0) {
       return 1;
     }
     const lw = this.logicalWidth();
-    if (this.simulated() && this.state.zoomReflow()) {
+    if (this.isReflow()) {
       return Math.min(1, w / lw);
     }
     const fixed = this.fixedHeight();
@@ -122,8 +124,8 @@ export class SiteFrame {
 
   protected readonly sizeLabel = computed(() => {
     const prefix = this.simulated() ? '' : 'original, ';
-    return this.simulated() && this.state.zoomReflow()
-      ? `${REFLOW_FRAME_WIDTH} px frame`
+    return this.isReflow()
+      ? `${prefix}${REFLOW_FRAME_WIDTH} px frame`
       : `${prefix}${DESKTOP_FRAME_WIDTH} px desktop frame, shown at ${Math.round(this.scale() * 100)}%`;
   });
 
